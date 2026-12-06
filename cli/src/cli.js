@@ -1,3 +1,4 @@
+import xArticlePolicy from "./shared/x-article-policy.js";
 import fs from "node:fs";
 import path from "node:path";
 import { TextDecoder } from "node:util";
@@ -183,6 +184,7 @@ function helpResult(command) {
     targets: {usage:'yijianfa targets --platform <平台> [--kind collection|group|contentDeclaration|creationSource|location] [--type imageText|shortVideo] [--query <keyword>] [--content <jike-post>]', discover:'capabilities.targets', selection:'豆瓣小组使用 items[].selection；知识星球动态将选中的 items[].id 填入 data.extra.zsxq.groupIds'},
     expectedAccounts: "deprecated; accepted and ignored; never ask for account names or nicknames",
     publishGuard: { version: 1, requirePublicUrl: true, expectedTargets: "Jike circle required; Juejin circle supported" },
+    xArticle: { draft: "data.xArticleDraft (X draft ID or https://x.com/compose/articles/edit/<id>; publish only)", caption: "data.xArticleCaption (optional; data.description is supported)", recover: "status <requestId>" },
     xhsSchedule: "小红书定时发布请按北京时间填写 data.publishTime（YYYY-MM-DD HH:mm），至少提前 1 小时，最远 14 天。",
     destinations: "data.extra.<平台>.collection 填合集名，location 填地点关键词，xiaohongshu.group 填完整群名，公众号贴图 weixin.creationSource 填创作来源名称；targets 返回 selectionPath。",
     xhsShootLocation: "--xhs-shoot-location <拍摄地点关键词>",
@@ -304,6 +306,11 @@ async function loadInput(options) {
 }
 
 export async function prepareInput(input, mode) {
+  try {
+    xArticlePolicy.validate(input.type, input.platforms, input.data, mode, input.assets);
+  } catch (error) {
+    throw new CliError("INVALID_INPUT", error.message, { exitCode: EXIT_CODES.INPUT });
+  }
   if (input.type === "article" && (input.platforms.includes("x") || input.comboName)) {
     input = { ...input, data: { ...input.data, xArticleImageSourcePaths: Object.fromEntries(
       input.assets.filter(asset => (asset.role || "media") === "media")

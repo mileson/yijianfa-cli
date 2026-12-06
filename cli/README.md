@@ -168,6 +168,31 @@ CLI 不会自动选择第一个候选，也不读取工作台当前选中的小�
 
 填入、发布、内容搬运共用扩展执行效果；彩虹边框随执行开始和结束。下拉框间距及宽度是工作台显示样式，不需要 CLI 参数。
 
+### 直接发布 X 文章
+
+使用 `capabilities` 检查目标扩展返回 `xArticlePublish.version: 1`。一键发中的「填入」仍会保存可编辑草稿。直接发布可提交已保存的 X 草稿，或按正常文章输入先创建草稿，再打开确认框。
+
+已有草稿的输入只选择 X。草稿 ID 用字符串，也可给完整的 `https://x.com/compose/articles/edit/<id>`。已有草稿沿用保存的标题、正文和素材，输入中不要再传这些字段。
+
+```json
+{
+  "requestId": "x-article-draft-001",
+  "type": "article",
+  "platforms": ["x"],
+  "data": {
+    "xArticleDraft": "1234567890123456789",
+    "xArticleCaption": "第一行\nSecond line",
+    "publishGuard": { "version": 1, "requirePublicUrl": true }
+  }
+}
+```
+
+`data.xArticleCaption` 是可选说明文字，未提供该字段时兼容 `data.description`。不需要说明时，可以省略两者或显式将 `xArticleCaption` 设为 `""`。X 编辑器按 256 加权单位校验，正文、标题和摘要不会填到说明框。
+
+运行 `yijianfa publish --yes --dry-run --input task.json` 先校验输入。确认当前浏览器账号、草稿和发布范围后，使用已核对的 `--bridge-id` 和 `--browser-context` 执行 `yijianfa publish --yes --input task.json`。新文章使用原有标题、正文、封面和素材字段，省略 `xArticleDraft`。
+
+回执中的 `fields.description.verifiedText` 是从发布确认框稳定读回的实际说明文字。`publicUrl` 只在公开文章页回读后返回。文章阅读页可能不显示说明文字。`fields.description.publicCaption` 单独报告作者主页同一帖子中说明文字的核对结果，包括 `matched`、`mismatch`、`unavailable` 或 `not_requested`。超时、回执断开或缺少公开链接时，用相同桥连接查询 `yijianfa status <requestId>` 并核对 X 草稿和已发布列表。不要换任务 ID 重发同一草稿。
+
 ### 平台特殊规范
 
 X 文章正文自动填入前 25 张图片，独立封面不占名额。超出的图片在原位置替换为 `【超过25张图片上限，需人工替换】` 和原始图片地址，不再上传；本地素材保留绝对路径，方便手动补图。`prepare` / `fill --dry-run` 的 `data.xArticleImageOverflow` 返回超限图片的位置与地址。多平台任务仅在 X 插件适配器中处理，不影响其他平台。
