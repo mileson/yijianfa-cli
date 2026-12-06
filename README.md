@@ -38,7 +38,7 @@ CLI 与插件使用同一套平台能力和当前浏览器中的登录状态。�
 需要 Node.js 20 或更高版本、Google Chrome，以及已安装的一键发扩展。先在目标浏览器中登录需要使用的平台账号。
 
 ```bash
-npm install --global "https://github.com/mileson/yijianfa-cli/releases/download/v0.3.14/yijianfa-cli-v0.3.14.tgz"
+npm install --global "https://github.com/mileson/yijianfa-cli/releases/latest/download/yijianfa-cli.tgz"
 yijianfa install-host
 yijianfa bridges list
 yijianfa doctor --repair --wait --timeout 30000
