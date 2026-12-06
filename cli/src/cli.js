@@ -325,6 +325,13 @@ export async function prepareInput(input, mode) {
     });
   }
   const assets = await inspectAssets(input.assets);
+  if (input.type === "dynamic" && input.platforms.includes("x")) {
+    const media = assets.filter(asset => (asset.role || "media") === "media");
+    const limit = media.every(asset => asset.type.startsWith("image/") && asset.type !== "image/gif") ? 10 : 4;
+    if (media.length > limit) {
+      throw new CliError("INVALID_INPUT", `X 本帖最多可选 ${limit} 个附件，已选择 ${media.length} 个`, { exitCode: EXIT_CODES.INPUT });
+    }
+  }
   const payloadDigest = createPayloadDigest({
     browserContext: input.browserContext,
     ...(input.bridgeId ? { bridgeId: input.bridgeId } : {}),
