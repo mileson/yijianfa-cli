@@ -28,6 +28,8 @@ description: 一键发 视频号 的图文、短视频参数、目标选择和�
 
 不适用或核实无匹配时记录排除原因，查询失败、歧义或事实不足时标记待核实。
 
+**还要在页面核实**　登录图文编辑页后核对扩展链接、配乐、标注、定时与可见范围。不要借用视频页的枚举。
+
 **填入后核对**　检查首图、图片顺序、标题位置与正文。逐项比对已选目标和实际声明。
 
 ## 短视频 `shortVideo`
@@ -50,8 +52,11 @@ description: 一键发 视频号 的图文、短视频参数、目标选择和�
 | `data.extra.shipinhao.location` | 地点关键词 | 用已核实且允许公开的地点作 --query。此命令只构造关键词，items 为空属正常，取顶层 selection 并在页面核对实际地点。<br>后备字段 `data.extra.publishDestinations.location`<br>`yijianfa targets --platform shipinhao --kind location --type shortVideo --query "<已核实地点>"` |
 | `data.extra.shipinhao.personalDeclaration` | 核实授权 | 视频标注（个人观点，仅供参考）。根据真实来源和用户意愿决定 true 或 false，未指定会沿用偏好。<br>后备字段 `data.personalDeclaration` |
 | `data.publishTime` | 核实授权 | 仅有定时指令时填北京时间 YYYY-MM-DD HH:mm。核对页面可选时间。 |
+| `data.extra.shipinhao.options.declaration` | 核实授权 | 视频标注，先核对发布页候选，填写唯一匹配的全名。依事实选择，与个人声明开关择一。仅填入。 |
 | `data.publishGuard` | 直接发布 | 直接发布需 version=1、requirePublicUrl=true，核对目标和公开链接。 |
 
 不适用或核实无匹配时记录排除原因，查询失败、歧义或事实不足时标记待核实。
+
+**还要在页面核实**　视频标注与声明原创分别核对。原创资格和协议由本人在页面确认。
 
 **填入后核对**　确认成片上传完成，检查封面裁切、简介与话题。逐项比对已选目标、声明、下载和时间。

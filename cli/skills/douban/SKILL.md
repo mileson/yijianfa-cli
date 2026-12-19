@@ -22,8 +22,11 @@ description: 一键发 豆瓣 的动态参数、目标选择和填入检查。
 | `data.tags` | 查候选 | 核对热门话题并用 --query 搜索相关话题，按 items[].value 填字符串数组。<br>`yijianfa targets --platform douban` |
 | `data.extra.douban` | 查候选 | 仅小组投稿使用。原样写入 items[].selection，含 groupName、accountId。<br>`yijianfa targets --platform douban-group` |
 | `data.title` | 据内容选 | 结合正文、首图和受众拟标题，检查平台呈现位置。 |
+| `data.extra.douban.options.section` | 查候选 | 小组分区，先核对发布页候选，填写唯一匹配的全名。只在编辑器有唯一可用控件时尝试，未读回需手动核实。仅填入。<br>`yijianfa targets --platform douban --kind options.section --type dynamic` |
 | `data.publishGuard` | 直接发布 | 直接发布需 version=1、requirePublicUrl=true，核对目标和公开链接。 |
 
 不适用或核实无匹配时记录排除原因，查询失败、歧义或事实不足时标记待核实。
+
+**还要在页面核实**　核对当前账号的编辑页和更多设置。缺少候选或无法确认生效时，保留待核实。
 
 **填入后核对**　核对正文、话题、附件数量与顺序，指定圈子或小组时逐字比对目标名称。

@@ -26,7 +26,14 @@ description: 一键发 腾讯云 的文章参数、目标选择和填入检查�
 | `data.markdownMode` | 据内容选 | 有 Markdown 原稿且编辑器匹配时设 true，检查代码块和图片。 |
 | `data.markdownContent` | 满足条件时 | 启用 Markdown 时提供源文本，缺省检查 rawContent。<br>后备字段 `data.rawContent` |
 | `data.tags` | 据内容选 | 按相关性选字符串数组。随正文处理，站内分类需另核对。 |
+| `data.extra.tencentyun.options.categoryIds` | 满足条件时 | 分类 ID，正整数数组，核实当前账号目录。请核对草稿实际保存值。仅填入。 |
+| `data.extra.tencentyun.options.tagIds` | 满足条件时 | 标签 ID，正整数数组，核实当前账号目录。请核对草稿实际保存值。仅填入。 |
+| `data.extra.tencentyun.options.columnIds` | 满足条件时 | 专栏 ID，正整数数组，核实当前账号目录。请核对草稿实际保存值。仅填入。 |
+| `data.extra.tencentyun.options.sourceType` | 核实授权 | 来源编号，正整数，核实当前账号编号。请核对草稿实际保存值。仅填入。 |
+| `data.extra.tencentyun.options.comments` | 核实授权 | 允许评论，true 或 false，省略沿用原设置。请核对草稿实际保存值。仅填入。 |
 
 不适用或核实无匹配时记录排除原因，查询失败、歧义或事实不足时标记待核实。
+
+**还要在页面核实**　从本账号编辑页核实分类、专栏、标签和来源编号，不能从展示顺序推算。
 
 **填入后核对**　打开草稿或预览，核对标题、段落、内联图片、封面和摘要，检查站内分类。

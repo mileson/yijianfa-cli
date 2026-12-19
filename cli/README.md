@@ -23,6 +23,16 @@ yijianfa prepare --input task.json
 
 `prepare` 和填入、发布的 `--dry-run` 返回 `review.platforms[]`。检查 `missing` 所缺的任务项，对 `pending` 逐项选用或记录排除原因，核对 `supplied` 来源与 `warnings`。本地检查不访问平台，不替你做选择，不把分析写入任务。用组合名时先核对 `capabilities.publishCombos`。
 
+### 逐篇设置
+
+核对 `guide --platform <id> --type <type>` 返回的 `fields`、`manualChecks` 及在线 `platformOptions`。例如明确要求禁用快手同框时可传 `data.extra.kuaishou.options.allowDuet=false`，有署名依据时可传 `data.extra.weixin.options.author`。仅在页面上核对的事项没有任务字段。缺失选项、未返回实际值、同名候选都需要复核。`fillOnly` 只用 `fill`，草稿回执不能证明已公开发布。
+
+```sh
+yijianfa targets --platform kuaishou --type shortVideo --kind collection --bridge-id "$BRIDGE_ID" --browser-context "$CONTEXT"
+yijianfa targets --platform bilibili --type shortVideo --kind category --bridge-id "$BRIDGE_ID" --browser-context "$CONTEXT"
+yijianfa targets --platform jianshu --type article --kind notebook --bridge-id "$BRIDGE_ID" --browser-context "$CONTEXT"
+```
+
 ## 安装
 
 从源码目录安装：
@@ -156,7 +166,7 @@ JSON 也可在 `data` 中传 `"personalDeclaration": true` 或 `false`。省略�
 
 ### 下载权限
 
-抖音、快手短视频可在任务 JSON 中设置 `data.allowDownload: false` 禁止下载，或设为 `true` 允许下载；省略时沿用扩展保存的偏好。单个平台可用 `data.extra.douyin.allowDownload` 或 `data.extra.kuaishou.allowDownload` 覆盖。此设置应用于填入和发布，不修改保存的偏好。
+抖音图文、抖音和快手短视频可在任务 JSON 中设置 `data.allowDownload: false` 禁止下载，或设为 `true` 允许下载；省略时沿用扩展保存的偏好。单个平台可用 `data.extra.douyin.allowDownload` 或 `data.extra.kuaishou.allowDownload` 覆盖。此设置应用于填入和发布，不修改保存的偏好。
 
 也可直接传命令参数，`prepare`、`fill`、`publish` 都支持，参数覆盖本次任务 JSON 的 `data.allowDownload`，平台级设置仍优先。
 

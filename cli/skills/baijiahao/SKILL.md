@@ -20,9 +20,15 @@ description: 一键发 百家号 的动态、文章、短视频参数、目标�
 | `data.content` | 至少一项 | 正文与媒体至少提供一项。正文写清上下文，检查合并后的标签。 |
 | `assets.media` | 至少一项 | 与正文至少提供一项。根据内容选择附件并核对顺序。 |
 | `data.tags` | 据内容选 | 按相关性选字符串数组。检查与正文和组合预设的重复项。 |
+| `data.extra.baijiahao.options.topic` | 查候选 | 话题，先核对发布页候选，填写唯一匹配的全名。只在编辑器有唯一可用控件时尝试，未读回需手动核实。仅填入。<br>`yijianfa targets --platform baijiahao --kind options.topic --type dynamic` |
+| `data.extra.baijiahao.options.activity` | 查候选 | 参与活动，先核对发布页候选，填写唯一匹配的全名。只在编辑器有唯一可用控件时尝试，未读回需手动核实。仅填入。<br>`yijianfa targets --platform baijiahao --kind options.activity --type dynamic` |
+| `data.extra.baijiahao.options.location` | 查候选 | 添加地点，先核对发布页候选，填写唯一匹配的全名。只在编辑器有唯一可用控件时尝试，未读回需手动核实。仅填入。<br>`yijianfa targets --platform baijiahao --kind options.location --type dynamic` |
+| `data.extra.baijiahao.options.music` | 查候选 | 配乐，先核对发布页候选，填写唯一匹配的全名。只在编辑器有唯一可用控件时尝试，未读回需手动核实。仅填入。<br>`yijianfa targets --platform baijiahao --kind options.music --type dynamic` |
 | `data.publishGuard` | 直接发布 | 直接发布需 version=1、requirePublicUrl=true，核对目标和公开链接。 |
 
 不适用或核实无匹配时记录排除原因，查询失败、歧义或事实不足时标记待核实。
+
+**还要在页面核实**　核实动态的配乐、排期、话题和活动。
 
 **填入后核对**　核对正文、话题、附件数量与顺序，指定圈子或小组时逐字比对目标名称。
 
@@ -42,9 +48,16 @@ description: 一键发 百家号 的动态、文章、短视频参数、目标�
 | `data.rawContent` | 据内容选 | 保留与正文对应的原文，便于校对。Markdown 模式可作源文本。 |
 | `assets.media` | 据内容选 | 正文有本地图时用双引号标注 img src，按文件名匹配，避免重名。逐张核对实际上传结果。 |
 | `data.tags` | 据内容选 | 按相关性选字符串数组。随正文处理，站内分类需另核对。 |
+| `data.extra.baijiahao.options.aiGenerated` | 核实授权 | AI 生成声明，true 或 false，省略沿用原设置。请核对草稿实际保存值。仅填入。 |
+| `data.extra.baijiahao.options.reward` | 核实授权 | 赞赏，true 或 false，省略沿用原设置。请核对草稿实际保存值。仅填入。 |
+| `data.extra.baijiahao.options.tts` | 核实授权 | 智能朗读，true 或 false，省略沿用原设置。请核对草稿实际保存值。仅填入。 |
+| `data.extra.baijiahao.options.allowRepost` | 核实授权 | 允许转载，true 或 false，省略沿用原设置。请核对草稿实际保存值。仅填入。 |
+| `data.extra.baijiahao.options.ttv` | 核实授权 | 图文转视频，true 或 false，省略沿用原设置。请核对草稿实际保存值。仅填入。 |
 | `data.publishGuard` | 直接发布 | 直接发布需 version=1、requirePublicUrl=true，核对目标和公开链接。 |
 
 不适用或核实无匹配时记录排除原因，查询失败、歧义或事实不足时标记待核实。
+
+**还要在页面核实**　核实封面张数、活动、来源与首发声明。草稿接口不可用时在编辑页逐项核对。
 
 **填入后核对**　打开草稿或预览，核对标题、段落、内联图片、封面和摘要，检查站内分类。
 
@@ -52,7 +65,7 @@ description: 一键发 百家号 的动态、文章、短视频参数、目标�
 
 `yijianfa guide --platform baijiahao --type shortVideo` · 按字段和发布回执核实结果
 
-标题、简介和标签参与上传文件名构造，核对实际简介和两种封面。
+上传后仅在明确匹配的独立输入框中填写并读回标题、简介与标签，核对两种封面。
 
 一键发标签上限 7 个。
 
@@ -67,5 +80,7 @@ description: 一键发 百家号 的动态、文章、短视频参数、目标�
 | `data.publishGuard` | 直接发布 | 直接发布需 version=1、requirePublicUrl=true，核对目标和公开链接。 |
 
 不适用或核实无匹配时记录排除原因，查询失败、歧义或事实不足时标记待核实。
+
+**还要在页面核实**　逐项检查视频标题、简介、标签。上传文件名不能证明各字段已写入。
 
 **填入后核对**　确认成片上传完成，检查封面裁切、简介与话题。逐项比对已选目标、声明、下载和时间。

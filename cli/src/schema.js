@@ -1,4 +1,5 @@
 import xArticlePolicy from "./shared/x-article-policy.js";
+import platformOptions from "./shared/platform-options.js";
 import destinationPolicy from "./shared/destination-policy.js";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -197,7 +198,10 @@ export function normalizeInput(value, { uuid = randomUUID, browserContext: reque
   validateJsonValue(data);
   try { xArticlePolicy.validate(value.type, platforms, data, undefined, value.assets || []); }
   catch (error) { throw inputError(error.message); }
-  try { destinationPolicy.validate(value.type, platforms, data); } catch (error) { throw inputError(error.message); }
+  try {
+    destinationPolicy.validate(value.type, platforms, data);
+    platformOptions.validate(value.type, platforms, data);
+  } catch (error) { throw inputError(error.message); }
   if (data.personalDeclaration !== undefined && typeof data.personalDeclaration !== "boolean") {
     throw inputError("data.personalDeclaration 必须是布尔值");
   }

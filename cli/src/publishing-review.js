@@ -112,7 +112,7 @@ function reviewPlatform(task, platform) {
     }
   }
   const known = new Set(entry.fields.flatMap((f) => [f.path, f.fallback]));
-  const keys = Object.keys(data.extra?.[platform] || {}).map((k) => "data.extra." + platform + "." + k);
+  const keys = Object.keys(data.extra?.[platform] || {}).filter(k => k !== "options").map((k) => "data.extra." + platform + "." + k);
   for (const key of [
     "publishTime",
     "content",
@@ -134,7 +134,7 @@ function reviewPlatform(task, platform) {
   for (const path of keys) {
     if (!known.has(path)) warnings.push(path + " 在此组合没有独立填入路径，请核对或按平台拆分。");
   }
-  return { platform, guide, supplied, missing, pending, warnings, verify: entry.verify };
+  return { platform, guide, supplied, missing, pending, warnings, manualChecks: entry.manualChecks, verify: entry.verify };
 }
 
 // Deliberately outside prepared.data and its digest. Absence from JSON says nothing about a live directory.

@@ -29,9 +29,13 @@ description: 一键发 小红书 的图文、短视频参数、目标选择和�
 | `data.extra.xiaohongshu.shootLocation` | 满足条件时 | 仅自主拍摄时提供真实拍摄地点关键词，与公开发布地点分开。 |
 | `data.extra.xiaohongshu.shootDate` | 满足条件时 | 仅自主拍摄且日期已知时填 YYYY-MM-DD，不能晚于今天。 |
 | `data.publishTime` | 核实授权 | 仅有定时指令时填北京时间 YYYY-MM-DD HH:mm。需提前 1 小时至 14 天。 |
+| `data.extra.xiaohongshu.options.visibility` | 核实授权 | 可见范围，公开可见、仅自己可见、仅互关好友可见。只在编辑器有唯一可用控件时尝试，未读回需手动核实。仅填入。 |
+| `data.extra.xiaohongshu.options.allowTextCopy` | 核实授权 | 允许正文复制，true 或 false，省略沿用原设置。只在编辑器有唯一可用控件时尝试，未读回需手动核实。仅填入。 |
 | `data.publishGuard` | 直接发布 | 直接发布需 version=1、requirePublicUrl=true，核对目标和公开链接。 |
 
 不适用或核实无匹配时记录排除原因，查询失败、歧义或事实不足时标记待核实。
+
+**还要在页面核实**　核对原创须知、可见范围和图片内容声明。视频章节不适用于图文。
 
 **填入后核对**　检查首图、图片顺序、标题位置与正文。逐项比对已选目标和实际声明。
 
@@ -58,8 +62,12 @@ description: 一键发 小红书 的图文、短视频参数、目标选择和�
 | `data.extra.xiaohongshu.shootLocation` | 满足条件时 | 仅自主拍摄时提供真实拍摄地点关键词，与公开发布地点分开。 |
 | `data.extra.xiaohongshu.shootDate` | 满足条件时 | 仅自主拍摄且日期已知时填 YYYY-MM-DD，不能晚于今天。 |
 | `data.publishTime` | 核实授权 | 仅有定时指令时填北京时间 YYYY-MM-DD HH:mm。需提前 1 小时至 14 天。 |
+| `data.extra.xiaohongshu.options.visibility` | 核实授权 | 可见范围，公开可见、仅自己可见、仅互关好友可见。只在编辑器有唯一可用控件时尝试，未读回需手动核实。仅填入。 |
+| `data.extra.xiaohongshu.options.chapters` | 满足条件时 | 视频章节，视频至少 15 秒。对象含可选 summary 和 items 数组，按时间递增。每项填整数 seconds、title（最多 11 字）和可选 description。总结和描述各限 100 字，填入后人工保存。只在编辑器有唯一可用控件时尝试，未读回需手动核实。仅填入。 |
 | `data.publishGuard` | 直接发布 | 直接发布需 version=1、requirePublicUrl=true，核对目标和公开链接。 |
 
 不适用或核实无匹配时记录排除原因，查询失败、歧义或事实不足时标记待核实。
+
+**还要在页面核实**　上传后检查时长、章节、投票、活动、关联直播和商业组件。章节需在编辑页确认保存。
 
 **填入后核对**　确认成片上传完成，检查封面裁切、简介与话题。逐项比对已选目标、声明、下载和时间。

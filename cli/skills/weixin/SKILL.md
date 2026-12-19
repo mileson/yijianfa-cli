@@ -24,8 +24,13 @@ description: 一键发 微信贴图号 / 微信公众号 的图文、文章参�
 | `data.extra.weixin.collection` | 查候选 | 查看当前账号完整合集，优先同系列、同受众且主题最贴近的一项。无匹配不新建，核对是否继承默认合集。<br>后备字段 `data.extra.publishDestinations.collection`<br>`yijianfa targets --platform weixin --kind collection --type imageText` |
 | `data.extra.weixin.location` | 地点关键词 | 用已核实且允许公开的地点作 --query。此命令只构造关键词，items 为空属正常，取顶层 selection 并在页面核对实际地点。<br>后备字段 `data.extra.publishDestinations.location`<br>`yijianfa targets --platform weixin --kind location --type imageText --query "<已核实地点>"` |
 | `data.extra.weixin.creationSource` | 查候选 | 按素材来源选完整名称。官方媒体或网络新闻来源需在公众号编辑页手动设置。<br>后备字段 `data.extra.publishDestinations.creationSource`<br>`yijianfa targets --platform weixin --kind creationSource --type imageText` |
+| `data.extra.weixin.options.comments` | 核实授权 | 允许留言，true 或 false，省略沿用原设置。请核对草稿实际保存值。仅填入。 |
+| `data.extra.weixin.options.fansOnly` | 核实授权 | 仅关注者留言，true 或 false，省略沿用原设置。请核对草稿实际保存值。仅填入。 |
+| `data.extra.weixin.options.useTagAsCollection` | 核实授权 | 允许把标签转为合集，true 或 false，省略沿用原设置。请核对草稿实际保存值。仅填入。 |
 
 不适用或核实无匹配时记录排除原因，查询失败、歧义或事实不足时标记待核实。
+
+**还要在页面核实**　核对草稿留言设置。若指定合集，避免再通过标签创建合集。
 
 **填入后核对**　检查首图、图片顺序、标题位置与正文。逐项比对已选目标和实际声明。
 
@@ -47,7 +52,13 @@ description: 一键发 微信贴图号 / 微信公众号 的图文、文章参�
 | `data.wechatHtml` | 据内容选 | 有公众号专用排版时优先使用，仍提供 data.content。 |
 | `data.digest` | 据内容选 | 单列摘要，概括读者能获得的信息。按 120 的长度上限准备。 |
 | `data.tags` | 据内容选 | 按相关性选字符串数组。随正文处理，站内分类需另核对。 |
+| `data.extra.weixin.options.author` | 核实授权 | 作者署名，非空文本。请核对草稿实际保存值。仅填入。 |
+| `data.extra.weixin.options.sourceUrl` | 核实授权 | 原文链接，完整 HTTP 或 HTTPS 地址。请核对草稿实际保存值。仅填入。 |
+| `data.extra.weixin.options.comments` | 核实授权 | 允许留言，true 或 false，省略沿用原设置。请核对草稿实际保存值。仅填入。 |
+| `data.extra.weixin.options.fansOnly` | 核实授权 | 仅关注者留言，true 或 false，省略沿用原设置。请核对草稿实际保存值。仅填入。 |
 
 不适用或核实无匹配时记录排除原因，查询失败、歧义或事实不足时标记待核实。
+
+**还要在页面核实**　文章合集需在草稿页核对，不复用图片动态的合集目录。留言受账号能力约束。
 
 **填入后核对**　打开草稿或预览，核对标题、段落、内联图片、封面和摘要，检查站内分类。

@@ -9,6 +9,8 @@ description: 通过一键发 CLI 发布 X 长文章时的输入规范、图片�
 
 先读[通用发布流程](../publishing/SKILL.md)和 [X 参数表](../x/SKILL.md)。本页的内联图规则适用于 X 新文章。发布已有草稿时只选 X，传 `data.xArticleDraft` 和可选说明 `data.xArticleCaption`，按命令手册核对发布保护，不重新传正文、标题或素材。
 
+新文章还要检查受众。先核对同一账号的文章编辑页，再用 `yijianfa targets --platform x --kind options.audience --type article` 读取当前可见候选，沿用已选连接。仅在受众范围已获授权且候选唯一匹配时，用 `fill` 传 `data.extra.x.options.audience`，并在页面核对。读不到候选时保留待核实。发布已有草稿或给草稿补图时，省略整组逐篇设置。
+
 ## 输入要求
 
 ### 嵌入正文图片时使用 `<img>` 标签

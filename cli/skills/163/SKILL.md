@@ -23,8 +23,12 @@ description: 一键发 网易号 的文章参数、目标选择和填入检查�
 | `data.rawContent` | 据内容选 | 保留与正文对应的原文，便于校对。Markdown 模式可作源文本。 |
 | `assets.media` | 据内容选 | 正文有本地图时用双引号标注 img src，按文件名匹配，避免重名。逐张核对实际上传结果。 |
 | `data.tags` | 据内容选 | 按相关性选字符串数组。随正文处理，站内分类需另核对。 |
+| `data.extra.163.options.original` | 核实授权 | 原创，true 或 false，省略沿用原设置。只在编辑器有唯一可用控件时尝试，未读回需手动核实。仅填入。 |
+| `data.extra.163.options.coverLayout` | 查候选 | 封面形式，先核对发布页候选，填写唯一匹配的全名。只在编辑器有唯一可用控件时尝试，未读回需手动核实。仅填入。<br>`yijianfa targets --platform 163 --kind options.coverLayout --type article` |
 | `data.publishGuard` | 直接发布 | 直接发布需 version=1、requirePublicUrl=true，核对目标和公开链接。 |
 
 不适用或核实无匹配时记录排除原因，查询失败、歧义或事实不足时标记待核实。
+
+**还要在页面核实**　核实排期、版权和封面模式。
 
 **填入后核对**　打开草稿或预览，核对标题、段落、内联图片、封面和摘要，检查站内分类。

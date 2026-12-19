@@ -1,3 +1,4 @@
+import platformOptions from "./shared/platform-options.js";
 import xArticlePolicy from "./shared/x-article-policy.js";
 import { guideIndex, publishingGuide, usage, workflow } from "./publishing-guide.js";
 import { reviewTask } from "./publishing-review.js";
@@ -186,7 +187,7 @@ function helpResult(command) {
     },
     guide: {usage, workflow, scope: "无连接参数时查本地清单。指定连接时只列当前扩展开放的组合。省略平台和类型查看索引。"},
     targets: {
-      usage: "yijianfa targets --platform <id> [--kind collection|group|contentDeclaration|creationSource|location] [--type imageText|shortVideo] [--query <keyword>] [--content <jike-post>]",
+      usage: "yijianfa targets --platform <id> [--kind collection|group|contentDeclaration|creationSource|location|notebook|category|options.<字段>] [--type dynamic|imageText|article|shortVideo] [--query <keyword>] [--content <jike-post>]",
       discover: "先看 guide 的 fields[].query 和 capabilities.targets。按同一账号和类型查完整候选。",
       selection: "合集等按 selectionPath 写入 items[].selection。地点仅返回关键词。知识星球动态可用 groupIds，文章用 groupId。",
     },
@@ -194,6 +195,7 @@ function helpResult(command) {
     publishGuard: { version: 1, requirePublicUrl: true, expectedTargets: "Jike circle required; Juejin circle supported" },
     xArticle: { draft: "data.xArticleDraft (X draft ID or https://x.com/compose/articles/edit/<id>; publish only)", caption: "data.xArticleCaption (optional; data.description is supported)", recover: "status <requestId>" },
     xhsSchedule: "小红书定时发布请按北京时间填写 data.publishTime（YYYY-MM-DD HH:mm），至少提前 1 小时，最远 14 天。",
+    platformOptions: "逐项检查 guide 中的 data.extra.<平台>.options 和 manualChecks。按类型确认取值和权限。fillOnly 只用 fill，页面缺项或未读回时人工核实。",
     destinations: "data.extra.<平台>.collection 填合集名，location 填地点关键词，xiaohongshu.group 填完整群名，公众号贴图 weixin.creationSource 填创作来源名称；targets 返回 selectionPath。",
     xhsShootLocation: "--xhs-shoot-location <拍摄地点关键词>",
     xhsShootDate: "--xhs-shoot-date <YYYY-MM-DD>",
@@ -209,7 +211,7 @@ function helpResult(command) {
       task: "data.allowDownload: optional boolean; omitted uses extension preference (default true)",
       platform: "data.extra.<platform>.allowDownload: optional boolean; overrides task setting",
       platforms: ["douyin", "kuaishou"],
-      contentType: "shortVideo",
+      contentTypesByPlatform: {douyin:["shortVideo","imageText"],kuaishou:["shortVideo"]},
       persistence: "task-only; never changes the extension preference",
     },
     commands: {
@@ -316,6 +318,7 @@ async function loadInput(options) {
 
 export async function prepareInput(input, mode) {
   try {
+    platformOptions.validate(input.type, input.platforms, input.data, mode === "publish");
     xArticlePolicy.validate(input.type, input.platforms, input.data, mode, input.assets);
   } catch (error) {
     throw new CliError("INVALID_INPUT", error.message, { exitCode: EXIT_CODES.INPUT });
@@ -422,8 +425,28 @@ async function executePrepared(prepared, { confirmed, selection = {} }) {
   });
   const needsDoubanGroup = Boolean(prepared.data.extra?.douban?.groupName);
   const needsZsxqGroups = Array.isArray(prepared.data.extra?.zsxq?.groupIds);
-  if (needsDoubanGroup || needsZsxqGroups) {
+  const requestedOptions = Object.entries(prepared.data.extra || {}).filter(([, settings]) => settings?.options);
+  const ksCollection = prepared.type === "shortVideo" && (prepared.data.extra?.kuaishou?.collection ||
+    (prepared.platforms?.includes("kuaishou") && prepared.data.extra?.publishDestinations?.collection));
+  const imageSettings = prepared.type === "imageText" ? ["douyin","kuaishou"].filter(id => {
+    const local = prepared.data.extra?.[id];
+    const selected = prepared.platforms.includes(id) || (!prepared.platforms.length && prepared.comboName);
+    return selected && (local?.publishTime || prepared.data.publishTime ||
+      (id === "douyin" && (local?.allowDownload ?? prepared.data.allowDownload) !== undefined));
+  }) : [];
+  if (needsDoubanGroup || needsZsxqGroups || requestedOptions.length || ksCollection || imageSettings.length) {
     const capabilities = await requestBridge('capabilities', {}, {...route, browserContext:prepared.browserContext});
+    for (const id of imageSettings) {
+      if (capabilities?.platformOptions?.version !== 1 || !capabilities.platformOptions.fields?.["imageText/" + id]?.length)
+        throw commandError(id + " 图文设置需要更新扩展，请核对在线 guide 后再填入");
+    }
+    for (const [id, settings] of requestedOptions) {
+      const supported = capabilities?.platformOptions?.fields?.[prepared.type + "/" + id];
+      if (capabilities?.platformOptions?.version !== 1 || !Object.keys(settings.options).every(key => supported?.includes(key)))
+        throw commandError(id + " 当前扩展不支持这些设置，请先更新扩展并核对在线 guide");
+    }
+    if (ksCollection && !capabilities?.targets?.platforms?.kuaishou?.kinds?.includes("collection"))
+      throw commandError("当前扩展不支持快手合集，请先更新扩展");
     if (needsDoubanGroup && capabilities?.doubanGroupSelection?.version !== 1) throw commandError('当前扩展不支持豆瓣小组自动选择，请更新扩展后重试');
     if (needsZsxqGroups && capabilities?.zsxqGroupSelection?.version !== 1) throw commandError('当前扩展不支持知识星球动态多选，请更新扩展后重试');
   }
@@ -620,16 +643,25 @@ export async function runParsedCommand(parsed) {
     case "targets": {
       assertNoPositionals(parsed);
       const {platform,kind,type,query,content} = parsed.options;
-      if (!['jike','juejin','douban','douban-group','zsxq','weixin','xiaohongshu','douyin','kuaishou','shipinhao'].includes(platform)) throw commandError('请用 --platform 指定支持的平台');
+      const editorField = kind?.startsWith("options.") && kind.slice(8);
+      if (editorField && !platformOptions.canList(platformOptions.fields(type,platform)[editorField]))
+        throw commandError("请按对应平台和类型的 guide 查询编辑页候选");
+      if (!editorField && !['jike','juejin','douban','douban-group','zsxq','weixin','xiaohongshu','douyin','kuaishou','shipinhao','jianshu','bilibili'].includes(platform)) throw commandError('请用 --platform 指定支持的平台');
       if ((query?.length || 0) > 200 || (content?.length || 0) > 20000) throw commandError('关键词或正文过长');
       if (content !== undefined && platform !== 'jike') throw commandError('只有即刻支持 --content 正文推荐');
       if (query?.trim() && content?.trim()) throw commandError('--query 与 --content 请分开使用');
       const route = await waitForBridgeSelection(parsed.options);
       const bridgeOptions = {...route,browserContext:parsed.options.browserContext,timeoutMs};
       const capabilities = await requestBridge('capabilities',{},bridgeOptions);
+      if (editorField) {
+        if (!capabilities?.platformOptions?.editorChoices || !capabilities.platformOptions.fields?.[type + "/" + platform]?.includes(editorField))
+          throw commandError("当前连接不支持此编辑页候选查询");
+        return await requestBridge("targets",{platform,kind,type,query},bridgeOptions);
+      }
       if (capabilities?.targets?.version !== 1 || !capabilities.targets.platforms?.[platform]) throw commandError('当前扩展不支持目标获取，请更新扩展后重试');
       const targetSpec = capabilities.targets.platforms[platform];
-      if (targetSpec.kinds && !targetSpec.kinds.includes(kind)) throw commandError('--kind 可选 ' + targetSpec.kinds.join(', '));
+      const kinds = targetSpec.kindsByType?.[type || "imageText"] || targetSpec.kinds;
+      if (kinds && !kinds.includes(kind)) throw commandError('--kind 可选 ' + kinds.join(', '));
       if (type && !targetSpec.types?.includes(type)) throw commandError('--type 不适用于该平台或内容类型');
       if (kind && !targetSpec.kinds) throw commandError('该平台无须指定 --kind');
       return await requestBridge('targets',{platform,...(kind ? {kind} : {}),...(type ? {type} : {}),...(query !== undefined ? {query} : {}),...(content !== undefined ? {content} : {})},bridgeOptions);

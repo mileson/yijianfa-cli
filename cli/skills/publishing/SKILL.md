@@ -28,9 +28,15 @@ description: 用一键发写各平台文案、准备任务、填入或发布前�
 
 **合集、群聊和来源**　先按指南中的 `query` 不加关键词查完整目录。比较同一系列、主题和目标读者，具体系列优先于泛分类。必要时再用 `--query` 缩小范围。核对 `accountId`、`source`、`fetchedAt` 与候选全名。过滤结果为空、仅有旧缓存、接口异常、目录未打开都不能证明没有匹配。遇到缺口时核对当前账号发布页下拉，仍不明确就保留待核实。不要创建新合集、默认取首项或挪用别的平台目录。
 
+**编辑页候选**　`--kind options.<字段>` 只读当前账号编辑器已加载的下拉选项和单选组。先按 `fields[].query` 打开对应站点和类型的编辑页，需要素材时先取得上传授权。展开对应选择器后查询，核对是否还有未加载的选项。没读到控件就记录待核实，不能据此排除。
+
 **返回值**　合集、群聊、声明和创作来源把所选 `items[].selection` 写到 `selectionPath`。圈子用完整名称，豆瓣话题用名称数组，豆瓣小组保留所选对象的账号和组名。知识星球动态可选多个 ID，文章只写一个 `groupId`。Reddit 社区没有查询命令，需在目标页确认。地点只接收经核实的关键词，`items: []` 属正常，使用顶层 `selection` 并核对页面实际选中的地点。
 
 **权限与事实**　额外群聊、星球分发、公开地点、声明、允许下载和定时发布逐项核对用户授权、已有偏好与内容事实。不要为了填满参数擅自改变。个人声明与下载开关按平台值、CLI 选项、任务值、插件偏好的顺序生效，`false` 是明确值。省略可能继承已保存的选项。小红书的原创开关与内容来源分开核实，只有自主拍摄才能带拍摄日期和地点。
+
+**逐篇设置**　对照 `fields` 中的 `data.extra.<平台>.options` 和 `manualChecks`。先确认当前连接返回的能力，不能把本地保留组合当成已开放。草稿字段要核对实际保存值。选择项只有在当前编辑器能唯一识别时才尝试，无法读回就留待核实。带 `fillOnly` 的设置只用 `fill`。不要将人工核实事项作为参数传入。
+
+同一条视频的声明原文因平台而异。仅在确认内容由 AI 生成时，快手可用 `data.extra.kuaishou.options.declaration` 填“内容为AI生成”，抖音填“内容由AI生成”，B 站填“含AI生成内容”。多平台任务按平台分别设置，不同时传个人观点开关。查 B 站分区和合集前先核对唯一投稿页，简书文集先核对唯一写作页。作者署名、原创、首发、协议、收益和分发必须单独判断。
 
 ## 3. 用同一条视频核对不同平台
 
@@ -40,9 +46,11 @@ description: 用一键发写各平台文案、准备任务、填入或发布前�
 yijianfa capabilities --bridge-id "$BRIDGE_ID" --browser-context "$CONTEXT"
 yijianfa guide --platform xiaohongshu --type shortVideo --bridge-id "$BRIDGE_ID" --browser-context "$CONTEXT"
 yijianfa targets --platform xiaohongshu --kind collection --type shortVideo --bridge-id "$BRIDGE_ID" --browser-context "$CONTEXT"
+yijianfa targets --platform kuaishou --kind collection --type shortVideo --bridge-id "$BRIDGE_ID" --browser-context "$CONTEXT"
+yijianfa targets --platform bilibili --kind category --type shortVideo --bridge-id "$BRIDGE_ID" --browser-context "$CONTEXT"
 ```
 
-如果返回“器材开箱”“人像布光”“摄影入门”，选同系列的“人像布光”，把该项的 `selection` 写入 `data.extra.xiaohongshu.collection`。如果完整下拉只有“器材开箱”，记录“布光教程与开箱系列无关”，省略合集并核对预设。查询超时则标为待核实。抖音另查自己的合集，快手无此参数，继续评估地点、封面、声明和下载权限。仅从“室内”无法得出具体地点。
+如果返回“器材开箱”“人像布光”“摄影入门”，选同系列的“人像布光”，把该项的 `selection` 写入 `data.extra.xiaohongshu.collection`。如果完整下拉只有“器材开箱”，记录“布光教程与开箱系列无关”，省略合集并核对预设。查询超时则标为待核实。抖音和快手另查各自的视频合集。快手仅有“合集管理”时，保留待核实。继续评估地点、封面、声明和下载权限。仅从“室内”无法得出具体地点。
 
 ## 4. 写各平台文案，检查任务
 

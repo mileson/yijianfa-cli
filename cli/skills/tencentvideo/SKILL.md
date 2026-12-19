@@ -19,8 +19,11 @@ description: 一键发 腾讯视频 的短视频参数、目标选择和填入�
 | `assets.media` | 必填 | 提供对应成片，每次一条视频，核对文件与字幕。 |
 | `assets.cover` | 据内容选 | 准备适合普通封面位的画面，与横版分别核对。 |
 | `assets.horizontalCover` | 据内容选 | 另选横版构图，检查横版预览。 |
+| `data.extra.tencentvideo.options.category` | 查候选 | 分类，先核对发布页候选，填写唯一匹配的全名。只在编辑器有唯一可用控件时尝试，未读回需手动核实。仅填入。<br>`yijianfa targets --platform tencentvideo --kind options.category --type shortVideo` |
 | `data.publishGuard` | 直接发布 | 直接发布需 version=1、requirePublicUrl=true，核对目标和公开链接。 |
 
 不适用或核实无匹配时记录排除原因，查询失败、歧义或事实不足时标记待核实。
+
+**还要在页面核实**　逐项核对独立的标题、简介、原生标签和分类。
 
 **填入后核对**　确认成片上传完成，检查封面裁切、简介与话题。逐项比对已选目标、声明、下载和时间。

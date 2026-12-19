@@ -119,13 +119,13 @@ test("相同内容按目标平台独立考虑合集、地点、声明和继承�
   assert.ok(dy.supplied.some((f) => f.path.endsWith(".collection")));
   assert.ok(ks.supplied.some((f) => f.source === "data.extra.kuaishou.allowDownload"));
   assert.ok(ks.supplied.some((f) => f.source === "data.extra.publishDestinations.location"));
-  assert.ok(!ks.pending.some((f) => f.path.endsWith(".collection")));
+  assert.ok(ks.pending.some((f) => f.path.endsWith(".collection")));
   assert.ok(xhs.pending.some((f) => f.path.endsWith(".collection")));
   assert.ok(xhs.supplied.some((f) => f.path === "data.description" && f.source === "data.content"));
   assert.ok(!xhs.pending.some((f) => f.path.endsWith("shootDate")));
   task.data.extra.xiaohongshu = { contentDeclaration: "内容来源声明 / 自主拍摄" };
   assert.ok(reviewTask(task).platforms[2].pending.some((f) => f.path.endsWith("shootDate")));
-  assert.ok(!paths("douyin", "imageText").includes("data.extra.douyin.allowDownload"));
+  assert.ok(paths("douyin", "imageText").includes("data.extra.douyin.allowDownload"));
   assert.ok(!paths("weixin", "article").includes("data.extra.weixin.collection"));
   assert.ok(fields("weixin", "imageText").some((f) => f.query?.includes("creationSource")));
 });

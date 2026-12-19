@@ -23,8 +23,16 @@ description: 一键发 TikTok 的短视频参数、目标选择和填入检查�
 | `assets.cover` | 据内容选 | 选与画幅匹配的普通封面，核对最终裁切。 |
 | `assets.horizontalCover` | 据内容选 | 与普通封面共用一个位置，按画幅和平台优先级选一张。 |
 | `data.tags` | 据内容选 | 按相关性选字符串数组。检查与正文和组合预设的重复项。 |
+| `data.extra.tiktok.options.visibility` | 查候选 | 可见范围，先核对发布页候选，填写唯一匹配的全名。只在编辑器有唯一可用控件时尝试，未读回需手动核实。仅填入。<br>`yijianfa targets --platform tiktok --kind options.visibility --type shortVideo` |
+| `data.extra.tiktok.options.comments` | 核实授权 | Allow comments，true 或 false，省略沿用原设置。只在编辑器有唯一可用控件时尝试，未读回需手动核实。仅填入。 |
+| `data.extra.tiktok.options.duet` | 核实授权 | Allow Duet，true 或 false，省略沿用原设置。只在编辑器有唯一可用控件时尝试，未读回需手动核实。仅填入。 |
+| `data.extra.tiktok.options.stitch` | 核实授权 | Allow Stitch，true 或 false，省略沿用原设置。只在编辑器有唯一可用控件时尝试，未读回需手动核实。仅填入。 |
+| `data.extra.tiktok.options.aiGenerated` | 核实授权 | AI-generated content，true 或 false，省略沿用原设置。只在编辑器有唯一可用控件时尝试，未读回需手动核实。仅填入。 |
+| `data.extra.tiktok.options.playlist` | 查候选 | Playlist，先核对发布页候选，填写唯一匹配的全名。只在编辑器有唯一可用控件时尝试，未读回需手动核实。仅填入。<br>`yijianfa targets --platform tiktok --kind options.playlist --type shortVideo` |
 | `data.publishGuard` | 直接发布 | 直接发布需 version=1、requirePublicUrl=true，核对目标和公开链接。 |
 
 不适用或核实无匹配时记录排除原因，查询失败、歧义或事实不足时标记待核实。
+
+**还要在页面核实**　核对定时、播放列表权限、合拍与拼接的可用状态。
 
 **填入后核对**　确认成片上传完成，检查封面裁切、简介与话题。逐项比对已选目标、声明、下载和时间。

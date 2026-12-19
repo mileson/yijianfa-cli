@@ -1,4 +1,6 @@
 import { readFileSync } from "node:fs";
+import platformOptions from "./shared/platform-options.js";
+import { editorChecks } from "./editor-checks.js";
 import { notes } from "./platform-notes.js";
 
 const registry = JSON.parse(readFileSync(new URL("./platforms.json", import.meta.url), "utf8"));
@@ -80,7 +82,7 @@ function lookup(target, path, advice, caps, destination) {
   const available =
     !caps ||
     (spec &&
-      (!destination || (spec.types?.includes(destination.type) && spec.kinds?.includes(destination.kind))));
+      (!destination || (spec.types?.includes(destination.type) && (spec.kindsByType?.[destination.type] || spec.kinds)?.includes(destination.kind))));
   const keyword = destination?.kind === "location";
   const flags = destination ? " --kind " + destination.kind + " --type " + destination.type : "";
   const query = "yijianfa targets --platform " + target + flags + (keyword ? ' --query "<已核实地点>"' : "");
@@ -325,7 +327,9 @@ function describe(row, caps) {
         { fallback: "data.personalDeclaration" },
       ),
     );
-  if (row.download)
+  const newImageSettings = type === "imageText" && ["douyin","kuaishou"].includes(id) &&
+    (!caps || (caps.platformOptions?.version === 1 && caps.platformOptions.fields?.[type + "/" + id]?.length));
+  if (row.download && (type !== "imageText" || newImageSettings))
     fields.push(
       field(local + "allowDownload", "permission", "下载权限须遵循用户授权，传布尔值，未指定沿用偏好。", {
         fallback: "data.allowDownload",
@@ -343,7 +347,7 @@ function describe(row, caps) {
       field(local + "shootDate", "conditional", "仅自主拍摄且日期已知时填 YYYY-MM-DD，不能晚于今天。"),
     );
   }
-  if (id === "xiaohongshu" || (type === "shortVideo" && ["douyin", "shipinhao", "kuaishou"].includes(id))) {
+  if (id === "xiaohongshu" || newImageSettings || (type === "shortVideo" && ["douyin", "shipinhao", "kuaishou"].includes(id))) {
     fields.push(
       field(
         "data.publishTime",
@@ -354,6 +358,29 @@ function describe(row, caps) {
       ),
     );
   }
+  const supported = caps?.platformOptions?.version === 1 && caps.platformOptions.fields?.[type + "/" + id];
+  const canPublish = id === "kuaishou" && type === "shortVideo";
+  for (const [key, spec] of Object.entries(platformOptions.fields(type, id))) {
+    if (caps && !supported?.includes?.(key)) continue;
+    const format = {
+      boolean:"true 或 false，省略沿用原设置", id:"正整数，核实当前账号编号",
+      ids:"正整数数组，核实当前账号目录", strings:"不含逗号的非空字符串数组",
+      code:"按当前页面核实原始代码，不能用序号或猜测", text:"非空文本", url:"完整 HTTP 或 HTTPS 地址",
+      music:"核实授权后传含 title 与 artist 的对象，曲名和歌手必须与同一条候选完全一致",
+      date:"YYYY-MM-DD", choice:spec.values?.join("、") || "先核对发布页候选，填写唯一匹配的全名",
+      chapters:"视频至少 15 秒。对象含可选 summary 和 items 数组，按时间递增。每项填整数 seconds、title（最多 11 字）和可选 description。总结和描述各限 100 字，填入后人工保存",
+    }[spec.kind];
+    const permission = ["boolean","music"].includes(spec.kind) || /visibility|audience|source|declaration|author|license|replies/i.test(key);
+    const listKind = spec.target && (!caps || (caps.targets?.version === 1 && caps.targets.platforms?.[id]?.kinds?.includes(spec.target)))
+      ? spec.target : platformOptions.canList(spec) && (!caps || caps.platformOptions?.editorChoices) ? "options." + key : null;
+    const query = listKind ? "yijianfa targets --platform " + id + " --kind " + listKind + " --type " + type : undefined;
+    const check = spec.route === "draft" ? "请核对草稿实际保存值。" :
+      spec.route === "declaration" ? "依事实选择，与个人声明开关择一。" : "只在编辑器有唯一可用控件时尝试，未读回需手动核实。";
+    fields.push(field(local + "options." + key, query ? "lookup" : permission ? "permission" : "conditional",
+      spec.label + "，" + format + "。" + check + (canPublish ? "" : "仅填入。"),
+      { kind:spec.kind, route:spec.route, fillOnly:!canPublish, ...(spec.values && {values:spec.values}), ...(query && {query}) }));
+  }
+  const manualChecks = editorChecks[type]?.[id] || "核对当前账号的编辑页和更多设置。缺少候选或无法确认生效时，保留待核实。";
   const completion = ["weixin", "wordpress"].includes(id)
     ? "draft"
     : (type === "article" && manualArticles.includes(id)) || (type === "imageText" && id === "kuaishou")
@@ -373,6 +400,7 @@ function describe(row, caps) {
     type,
     reserved,
     note: notes[type][id],
+    manualChecks,
     completion,
     verify: verification[type],
     ...(Object.keys(limits).length && { limits }),
@@ -412,12 +440,13 @@ export function guideIndex(guide) {
   return {
     ...guide,
     usage,
-    entries: guide.entries.map(({ platform, name, type, reserved, completion, fields }) => ({
+    entries: guide.entries.map(({ platform, name, type, reserved, completion, fields, manualChecks }) => ({
       platform,
       name,
       type,
       reserved,
       completion,
+      manualChecks,
       fields: Object.fromEntries(fields.map((f) => [f.path, f.strategy])),
       queries: [...new Set(fields.map((f) => f.query).filter(Boolean))],
     })),

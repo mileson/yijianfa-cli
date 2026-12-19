@@ -24,7 +24,10 @@ description: 一键发 简书 的文章参数、目标选择和填入检查。
 | `assets.media` | 据内容选 | 正文有本地图时用双引号标注 img src，按文件名匹配，避免重名。逐张核对实际上传结果。 |
 | `data.markdownMode` | 据内容选 | 有 Markdown 原稿且编辑器匹配时设 true，检查代码块和图片。 |
 | `data.tags` | 据内容选 | 按相关性选字符串数组。随正文处理，站内分类需另核对。 |
+| `data.extra.jianshu.options.notebook` | 查候选 | 文集全名，非空文本。请核对草稿实际保存值。仅填入。<br>`yijianfa targets --platform jianshu --kind notebook --type article` |
 
 不适用或核实无匹配时记录排除原因，查询失败、歧义或事实不足时标记待核实。
+
+**还要在页面核实**　核对当前账号的编辑页和更多设置。缺少候选或无法确认生效时，保留待核实。
 
 **填入后核对**　打开草稿或预览，核对标题、段落、内联图片、封面和摘要，检查站内分类。
