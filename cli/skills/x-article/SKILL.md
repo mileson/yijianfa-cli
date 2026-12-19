@@ -7,11 +7,11 @@ description: 通过一键发 CLI 发布 X 长文章时的输入规范、图片�
 
 ## 适用条件
 
-`type: "article"` + `platforms: ["x"]` 时必须遵循本指南。
+先读[通用发布流程](../publishing/SKILL.md)和 [X 参数表](../x/SKILL.md)。本页的内联图规则适用于 X 新文章。发布已有草稿时只选 X，传 `data.xArticleDraft` 和可选说明 `data.xArticleCaption`，按命令手册核对发布保护，不重新传正文、标题或素材。
 
 ## 输入要求
 
-### HTML 正文必须包含 `<img>` 标签
+### 嵌入正文图片时使用 `<img>` 标签
 
 X 文章的内联图片**不会**靠 `assets` 数组自动插入。扩展通过匹配 HTML 中 `<img>` 标签的 basename 与 `assets` 中的文件名来定位图片。
 
@@ -73,8 +73,11 @@ X 文章的内联图片**不会**靠 `assets` 数组自动插入。扩展通过�
 ### 内部匹配流程
 
 ```
-CLI prepare
-  └─ 为每个 asset 启动 asset server → 生成 blobUrl
+CLI prepare 或 --dry-run
+  └─ 本机检查素材与内联图片数量，不启动服务
+
+CLI fill 或 publish 实际执行
+  └─ 启动临时素材服务，为各素材生成 blobUrl
 
 CLI fill → 扩展 options.js materializeCliTaskData()
   ├─ 构建 nameToBlobUrl Map（key = asset.name）

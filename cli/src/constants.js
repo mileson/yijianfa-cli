@@ -49,6 +49,7 @@ export const COMMANDS = Object.freeze([
   "bridges",
   "doctor",
   "capabilities",
+  "guide",
   "targets",
   "transfer",
   "prepare",

@@ -15,6 +15,17 @@
 
   function validate(type, platforms, data, mode, assets = []) {
     const hasDraft = data.xArticleDraft !== undefined;
+    if (data.xArticleRepairDraft !== undefined) {
+      if (hasDraft || type !== "article" || platforms.length !== 1 || platforms[0] !== "x" ||
+          !draftId(data.xArticleRepairDraft) || (mode && !["fill", "prepare"].includes(mode))) {
+        throw new Error("补图需要指定 X 文章草稿 ID 或编辑页链接、只选择 X，并使用 fill");
+      }
+      if (!data.title?.trim() || !(data.content || data.rawContent)?.trim() ||
+          !(assets.length || data.fileDatas?.length || data.coverData) || caption(data)) {
+        throw new Error("补图需要原始标题、原始正文和图片素材");
+      }
+      return;
+    }
     const hasCaption = data.xArticleCaption !== undefined;
     if (!hasDraft && !hasCaption && !(type === "article" && platforms.includes("x"))) return;
     if (type !== "article" || (platforms.length && !platforms.includes("x"))) {

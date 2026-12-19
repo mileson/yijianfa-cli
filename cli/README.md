@@ -6,6 +6,23 @@
 
 要求 Node.js 20 或更高版本，运行时没有第三方依赖。0.3.7 支持本次个人声明覆盖，以及 macOS、Linux 与 Windows 的当前用户级 Google Chrome；旧扩展仍使用固定兼容桥；多个桥并存时，CLI 要求明确选择目标，不再自动优先商店版。视频号短视频 `prepare` 会拒绝超过 16 字或包含标点、emoji、特殊符号的短标题，不会静默改写输入。
 
+## 写文案前先选参数
+
+先看[通用流程](skills/publishing/SKILL.md)和[全部平台指南](skills/README.md)。用户只给了素材和目标平台，也要逐项评估参数。先从内容判断主题、系列和受众，再查账号下拉候选。能确定匹配就使用，确认无匹配或不适用时记录原因。查询失败或缺少事实时保留待核实。
+
+```sh
+yijianfa guide
+yijianfa guide --platform xiaohongshu --type shortVideo
+yijianfa capabilities --bridge-id "$BRIDGE_ID" --browser-context "$CONTEXT"
+yijianfa guide --platform xiaohongshu --type shortVideo --bridge-id "$BRIDGE_ID" --browser-context "$CONTEXT"
+yijianfa targets --platform xiaohongshu --type shortVideo --kind collection --bridge-id "$BRIDGE_ID" --browser-context "$CONTEXT"
+yijianfa prepare --input task.json
+```
+
+从 `bridges list` 核对连接和上下文后设置上述变量。前两条命令离线可读，`reserved` 表示正式包保留。带连接的 `guide` 和 `capabilities.publishingGuide` 按当前扩展筛选。通过 `entries[].fields` 查看字段、条件、后备路径和查询命令，`assets.*` 代表素材的角色。只查平台会列出该平台的全部类型，只查类型会列出对应平台。
+
+`prepare` 和填入、发布的 `--dry-run` 返回 `review.platforms[]`。检查 `missing` 所缺的任务项，对 `pending` 逐项选用或记录排除原因，核对 `supplied` 来源与 `warnings`。本地检查不访问平台，不替你做选择，不把分析写入任务。用组合名时先核对 `capabilities.publishCombos`。
+
 ## 安装
 
 从源码目录安装：
@@ -52,10 +69,11 @@ yijianfa uninstall-host
 | `version` / `--version` | 返回包和 Node.js 版本 |
 | `bridges list [--browser-context regular|incognito]` | 列出在线桥；`identityVerified=false` 表示旧桥无法确认 profile 身份 |
 | `doctor [--repair] [--wait [seconds]] [--timeout <ms>]` | 区分 host 缺失、配置错误、ID 漂移和扩展休眠；可自动修复配置 |
-| `capabilities` | 返回扩展当前支持的内容类型、模式和平台 |
-| `targets --platform jike\|juejin\|douban\|douban-group [--query <关键词>] [--content <即刻正文>]` | 获取目标，推荐优先并去重 |
+| `capabilities` | 返回当前扩展支持的类型、模式、平台和发布参数索引 |
+| `guide [--platform <id>] [--type <type>]` | 查看参数选择条件和查询方式，可加连接参数限定范围 |
+| `targets --platform <id> [--kind <kind>] [--type <type>] [--query <关键词>] [--content <即刻正文>]` | 按指南查当前账号目录或构造地点关键词 |
 | `transfer --from <来源> --to <目标> --url <链接> --mode fill\|publish` | 搬运文章；路线和操作以 `capabilities.transfer` 为准 |
-| `prepare [--input <file>]` | 只在本机校验输入并流式计算素材大小、MIME、SHA256 |
+| `prepare [--input <file>]` | 仅本地校验输入和素材，返回逐平台待评估清单 |
 | `fill [--input <file>] [--dry-run]` | 让扩展填入内容；`--dry-run` 不连接扩展 |
 | `publish --yes [--input <file>] [--dry-run]` | 直接发布；即使 dry-run 也必须显式确认 `--yes` |
 | `status [requestId]` | 查询任务状态；省略 ID 时列出当前连接的近期任务 |
@@ -99,7 +117,7 @@ yijianfa fill --input task.json --personal-declaration false
 
 小红书图文和短视频的定时发布使用 `data.publishTime`，格式为 `YYYY-MM-DD HH:mm`（北京时间），至少提前 1 小时，最远 14 天。不定时则省略此字段。
 
-JSON 也可在 `data` 中传 `"personalDeclaration": true` 或 `false`。省略时沿用目标插件的默认设置；命令参数优先于 JSON 中的任务级值。需要分别设置平台时，使用 `data.extra.<平台>.personalDeclaration`，平台级显式值优先于任务级值。所有值必须是布尔值，JSON 字符串 `"false"` 不接受。`false` 表示本次不自动选择声明，不会清除平台页面原有的声明。适用范围与插件一致：短视频支持小红书、抖音、视频号、快手、B站；图文/动态支持前四个平台。单站重试沿用本次任务快照。
+JSON 也可在 `data` 中传 `"personalDeclaration": true` 或 `false`。省略时沿用目标插件的默认设置；命令参数优先于 JSON 中的任务级值。需要分别设置平台时，使用 `data.extra.<平台>.personalDeclaration`，平台级显式值优先于任务级值。所有值必须是布尔值，JSON 字符串 `"false"` 不接受。`false` 表示本次不自动选择声明，不会清除平台页面原有的声明。适用范围与插件一致：短视频支持小红书、抖音、视频号、快手、B站；图文支持前四个平台。单站重试沿用本次任务快照。
 
 ```json
 {
@@ -136,7 +154,46 @@ JSON 也可在 `data` 中传 `"personalDeclaration": true` 或 `false`。省略�
 - `fill` 保持兼容，可不传 guard；一旦提供 `data.publishGuard`，仍校验圈子和公开链接配置，账号名称不参与校验。`capabilities` 返回 `accountPolicy=current_browser_session`、`accountNameRequired=false` 和 `expectedAccounts=deprecated_ignored`。
 - `assets[].path` 必须是绝对路径且指向普通文件。`role` 只能是 `media`、`cover`、`horizontalCover` 或 `wordFile`，省略时为 `media`；`type` 省略时从文件头和扩展名识别；`sourceUrl` 只接受不含用户名/密码的 HTTP(S)。
 
-### 圈子、话题与豆瓣小组（0.3.13）
+### 下载权限
+
+抖音、快手短视频可在任务 JSON 中设置 `data.allowDownload: false` 禁止下载，或设为 `true` 允许下载；省略时沿用扩展保存的偏好。单个平台可用 `data.extra.douyin.allowDownload` 或 `data.extra.kuaishou.allowDownload` 覆盖。此设置应用于填入和发布，不修改保存的偏好。
+
+也可直接传命令参数，`prepare`、`fill`、`publish` 都支持，参数覆盖本次任务 JSON 的 `data.allowDownload`，平台级设置仍优先。
+
+```bash
+yijianfa fill --input task.json --allow-download false
+yijianfa publish --input task.json --allow-download false --yes
+```
+
+### 合集、地点、群聊和内容来源
+
+Agent 可以先运行 `yijianfa capabilities` 查看 `targets.platforms`，再按平台查询，例如：
+
+```sh
+yijianfa targets --platform xiaohongshu --type imageText --kind contentDeclaration --bridge-id "$BRIDGE_ID" --browser-context regular
+```
+
+合集用 `collection`，小红书群聊用 `group`。下拉框读取当前登录账号发布页的选项，返回 `items[].selection` 和对应的任务字段 `selectionPath`，并按账号与内容类型缓存完整列表。`--query` 可过滤名称。地点用 `--kind location --query 北京`，返回可放进任务的地点关键词，不预先列举地点。小红书非原创笔记可指定 `--personal-declaration false --xhs-content-declaration "内容来源声明 / 来源转载"`，以页面实际可选状态为准。
+
+同一次任务可按平台传名称。地点填搜索关键词，群聊填完整群名，合集填完整合集名。例如：
+
+```json
+{"type":"imageText","platforms":["xiaohongshu","douyin"],"data":{"extra":{"xiaohongshu":{"collection":"景点拍照","location":"香山公园","group":"摄影交流群"},"douyin":{"collection":"拍摄教程","location":"北京"}}}}
+```
+
+`targets` 返回的 `selectionPath` 指向对应平台。实时读取失败时，小红书群聊和合集可返回当前登录账号、同一内容类型上次获取的列表，结果标为 `source: "cache"` 并附原获取时间。首次获取仍需要平台返回列表。
+
+微信公众号贴图使用 `type: "imageText"` 和平台 `weixin`。可用 `targets --platform weixin --type imageText --kind collection` 或 `--kind creationSource` 读取当前账号的选项。任务示例：
+
+```json
+{"type":"imageText","platforms":["weixin"],"data":{"title":"周末散步","extra":{"weixin":{"location":"北京市中心","collection":"生活记录","creationSource":"个人观点，仅供参考"}}},"assets":[{"path":"/absolute/path/photo.jpg"}]}
+```
+
+位置按关键词选择附近搜索的首条结果，合集和创作来源按名称匹配。贴图最多一个合集，显式合集优先于标签映射。执行结果按草稿保存后的页面读回返回。
+
+「素材来源官方媒体/网络新闻」涉及额外来源信息，请在公众号编辑页手动设置。
+
+### 圈子、话题与豆瓣小组
 
 先通过 `capabilities.targets` 核对扩展能力，再在同一 `--bridge-id` 和 `--browser-context` 下获取目标：
 
@@ -197,11 +254,7 @@ CLI 不会自动选择第一个候选，也不读取工作台当前选中的小�
 
 X 文章正文自动填入前 25 张图片，独立封面不占名额。超出的图片在原位置替换为 `【超过25张图片上限，需人工替换】` 和原始图片地址，不再上传；本地素材保留绝对路径，方便手动补图。`prepare` / `fill --dry-run` 的 `data.xArticleImageOverflow` 返回超限图片的位置与地址。多平台任务仅在 X 插件适配器中处理，不影响其他平台。
 
-部分平台（如 X 文章）对输入有额外要求（图片嵌入方式、宽高比处理等），不在上述通用格式中覆盖。构建输入前请先阅读对应平台指南：
-
-| 平台 | 指南路径 |
-|------|----------|
-| X 文章 (`type: "article"`, `platforms: ["x"]`) | [`cli/skills/x-article/SKILL.md`](skills/x-article/SKILL.md) |
+参阅[全部平台和类型](skills/README.md)、[通用发布流程](skills/publishing/SKILL.md)及 [X 文章图片规则](skills/x-article/SKILL.md)。
 
 `prepare`、`fill --dry-run` 和 `publish --yes --dry-run` 返回 `status: "prepared_local"`。素材内容以流方式读取，不会为计算 SHA256 把整个大文件载入内存。
 
@@ -315,17 +368,9 @@ CLI 自动打开工作台时会显式查找 `incognito` 标志相符的现有 Ch
 ## 开发验证
 
 ```sh
-node --test test/*.test.js
+node scripts/render-guides.js --check
+node --test --test-concurrency=1 test/*.test.js
 npm pack --dry-run
-```
-
-抖音、快手短视频可在任务 JSON 中设置 `data.allowDownload: false` 禁止下载，或设为 `true` 允许下载；省略时沿用扩展保存的偏好。单个平台可用 `data.extra.douyin.allowDownload` 或 `data.extra.kuaishou.allowDownload` 覆盖。此设置应用于填入和发布，不修改保存的偏好。
-
-也可直接传命令参数，`prepare`、`fill`、`publish` 都支持，参数覆盖本次任务 JSON 的 `data.allowDownload`，平台级设置仍优先。
-
-```bash
-yijianfa fill --input task.json --allow-download false
-yijianfa publish --input task.json --allow-download false --yes
 ```
 
 ### 飞书云文档连接
@@ -335,29 +380,3 @@ yijianfa publish --input task.json --allow-download false --yes
 图文先在扩展中清洗，图片通过绑定当前安装身份和普通/无痕上下文的 Native 通道分块暂存。创建前保存任务标识，创建后回读正文与图片；未知结果只查询原任务，不自动重建。临时素材在结束时清理，任务记录只保留结果与文档链接，不持久保存正文或凭证。
 
 飞书文档连接兼容 Chrome 的精简 PATH，会查找 npm 用户安装目录并为子进程补齐 Node 路径。页面启动自动探测用户授权与文档权限；可在 `~/.yijianfa/feishu-document-connection.json` 保存已明确选择的 `profile`、`appId`、`userId`（身份元信息，不含凭证）作为文档用途连接。恢复时再次核对三者，不按当前默认应用或连接顺序切换身份。
-
-Agent 可以先运行 `yijianfa capabilities` 查看 `targets.platforms`，再按平台查询，例如：
-
-```sh
-yijianfa targets --platform xiaohongshu --type imageText --kind contentDeclaration --bridge-id "$BRIDGE_ID" --browser-context regular
-```
-
-合集用 `collection`，小红书群聊用 `group`。下拉框读取当前登录账号发布页的选项，返回 `items[].selection` 和对应的任务字段 `selectionPath`，并按账号与内容类型缓存完整列表。`--query` 可过滤名称。地点用 `--kind location --query 北京`，返回可放进任务的地点关键词，不预先列举地点。小红书非原创笔记可指定 `--personal-declaration false --xhs-content-declaration "内容来源声明 / 来源转载"`，以页面实际可选状态为准。
-
-同一次任务可按平台传名称。地点填搜索关键词，群聊填完整群名，合集填完整合集名。例如：
-
-```json
-{"type":"imageText","platforms":["xiaohongshu","douyin"],"data":{"extra":{"xiaohongshu":{"collection":"景点拍照","location":"香山公园","group":"摄影交流群"},"douyin":{"collection":"拍摄教程","location":"北京"}}}}
-```
-
-`targets` 返回的 `selectionPath` 指向对应平台。实时读取失败时，小红书群聊和合集可返回当前登录账号、同一内容类型上次获取的列表，结果标为 `source: "cache"` 并附原获取时间。首次获取仍需要平台返回列表。
-
-微信公众号贴图使用 `type: "imageText"` 和平台 `weixin`。可用 `targets --platform weixin --type imageText --kind collection` 或 `--kind creationSource` 读取当前账号的选项。任务示例：
-
-```json
-{"type":"imageText","platforms":["weixin"],"data":{"title":"周末散步","extra":{"weixin":{"location":"北京市中心","collection":"生活记录","creationSource":"个人观点，仅供参考"}}},"assets":[{"path":"/absolute/path/photo.jpg"}]}
-```
-
-位置按关键词选择附近搜索的首条结果，合集和创作来源按名称匹配。贴图最多一个合集，显式合集优先于标签映射。执行结果按草稿保存后的页面读回返回。
-
-「素材来源官方媒体/网络新闻」涉及额外来源信息，请在公众号编辑页手动设置。

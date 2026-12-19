@@ -1,4 +1,6 @@
 import xArticlePolicy from "./shared/x-article-policy.js";
+import { guideIndex, publishingGuide, usage, workflow } from "./publishing-guide.js";
+import { reviewTask } from "./publishing-review.js";
 import fs from "node:fs";
 import path from "node:path";
 import { TextDecoder } from "node:util";
@@ -67,6 +69,7 @@ const FLAGS_BY_COMMAND = Object.freeze({
   bridges: new Set(["browserContext", "timeout", "help"]),
   doctor: new Set(["bridgeId", "profile", "browserContext", "timeout", "wait", "repair", "help"]),
   capabilities: new Set(["bridgeId", "profile", "browserContext", "timeout", "help"]),
+  guide: new Set(["platform", "type", "bridgeId", "profile", "browserContext", "timeout", "help"]),
   targets: new Set(["bridgeId", "profile", "browserContext", "timeout", "platform", "kind", "type", "query", "content", "help"]),
   transfer: new Set(["bridgeId", "profile", "browserContext", "timeout", "requestId", "from", "to", "url", "mode", "yes", "dryRun", "help"]),
   prepare: new Set(["bridgeId", "profile", "browserContext", "input", "xhsContentDeclaration", "xhsShootLocation", "xhsShootDate", "personalDeclaration", "allowDownload", "help"]),
@@ -181,7 +184,12 @@ function helpResult(command) {
       documentTarget: '飞书目标的 publish 表示创建云文档',
       recovery: '断线后使用 status [requestId] 查询当前连接的任务，不要换 ID 重发',
     },
-    targets: {usage:'yijianfa targets --platform <平台> [--kind collection|group|contentDeclaration|creationSource|location] [--type imageText|shortVideo] [--query <keyword>] [--content <jike-post>]', discover:'capabilities.targets', selection:'豆瓣小组使用 items[].selection；知识星球动态将选中的 items[].id 填入 data.extra.zsxq.groupIds'},
+    guide: {usage, workflow, scope: "无连接参数时查本地清单。指定连接时只列当前扩展开放的组合。省略平台和类型查看索引。"},
+    targets: {
+      usage: "yijianfa targets --platform <id> [--kind collection|group|contentDeclaration|creationSource|location] [--type imageText|shortVideo] [--query <keyword>] [--content <jike-post>]",
+      discover: "先看 guide 的 fields[].query 和 capabilities.targets。按同一账号和类型查完整候选。",
+      selection: "合集等按 selectionPath 写入 items[].selection。地点仅返回关键词。知识星球动态可用 groupIds，文章用 groupId。",
+    },
     expectedAccounts: "deprecated; accepted and ignored; never ask for account names or nicknames",
     publishGuard: { version: 1, requirePublicUrl: true, expectedTargets: "Jike circle required; Juejin circle supported" },
     xArticle: { draft: "data.xArticleDraft (X draft ID or https://x.com/compose/articles/edit/<id>; publish only)", caption: "data.xArticleCaption (optional; data.description is supported)", recover: "status <requestId>" },
@@ -209,10 +217,11 @@ function helpResult(command) {
       version: "返回 CLI 版本",
       doctor: "检查 Native Messaging 桥、扩展唤醒和 ID 漂移；--repair 自动修复 host 配置",
       bridges: "列出所有在线桥及目标身份（bridges list）",
-      capabilities: "读取扩展支持的内容类型、平台与已保存发布组合",
-      targets: "获取圈子、话题和小组；即刻按正文推荐在前，订阅列表补充并去重",
+      capabilities: "读取扩展支持的内容类型、平台、已保存发布组合及 publishingGuide 字段索引",
+      guide: "写文案前逐平台查看参数、限制、选择条件和目标查询命令",
+      targets: "获取合集、群聊、声明、来源、圈子、话题和小组，地点使用关键词；即刻按正文推荐在前，订阅列表补充并去重",
       transfer: "按来源、目标和文章链接搬运；--mode fill|publish，发布须传 --yes，飞书 publish 创建云文档",
-      prepare: "校验输入并流式计算素材大小、MIME 和 SHA256",
+      prepare: "校验输入，流式计算素材大小、MIME 和 SHA256，返回逐平台 review 待评估项",
       fill: "让扩展打开平台页面并填入内容；支持 --dry-run",
       publish: "执行直接发布；必须显式传 --yes；支持 --dry-run",
       status: "查询指定 requestId 的状态",
@@ -230,7 +239,7 @@ function helpResult(command) {
         tabGroupId: "optional tab group ID returned by an earlier task; append in the same bridge and browser context",
         type: CONTENT_TYPES,
         platforms: ["platform id; optional when comboName is provided"],
-        data: "optional JSON object",
+        data: "按 guide 的 fields 逐项评估，平台专用项放入 data.extra.<平台>",
         assets: [
           {
             path: "absolute regular-file path",
@@ -475,6 +484,14 @@ function assertNoPositionals(parsed) {
   }
 }
 
+function localResult(prepared, options) {
+  return {
+    ...prepared,
+    review: reviewTask(prepared),
+    bridgeSelection: { bridgeId: prepared.bridgeId || null, profile: options.profile || null, state: "not_connected" },
+  };
+}
+
 export async function runParsedCommand(parsed) {
   const timeoutMs = parsed.options.timeout || DEFAULT_TIMEOUT_MS;
   switch (parsed.command) {
@@ -584,12 +601,22 @@ export async function runParsedCommand(parsed) {
       };
     }
     case "capabilities":
+    case "guide": {
       assertNoPositionals(parsed);
-      return await requestBridge("capabilities", {}, {
-        ...await resolveBridgeSelection(parsed.options),
-        browserContext: parsed.options.browserContext,
-        timeoutMs,
-      });
+      const {platform, type, bridgeId, profile, browserContext, timeout} = parsed.options;
+      const online = parsed.command === "capabilities" || bridgeId || profile;
+      if (!online && (browserContext || timeout)) throw commandError("在线查询请指定 --bridge-id 或 --profile");
+      if (type !== undefined && !CONTENT_TYPES.includes(type)) throw commandError("请选择内容类型 " + CONTENT_TYPES.join(", "));
+      const caps = online ? await requestBridge("capabilities", {}, {
+        ...await resolveBridgeSelection(parsed.options), browserContext, timeoutMs,
+      }) : undefined;
+      const guide = publishingGuide({platform, type}, caps);
+      if (parsed.command === "capabilities") return {...caps, publishingGuide: guideIndex(guide)};
+      if ((platform !== undefined || type !== undefined) && !guide.entries.length) {
+        throw commandError("没有匹配的平台与内容类型，请检查 guide 索引和当前连接的 capabilities.platforms", {platform, type});
+      }
+      return platform || type ? guide : guideIndex(guide);
+    }
     case "targets": {
       assertNoPositionals(parsed);
       const {platform,kind,type,query,content} = parsed.options;
@@ -632,7 +659,7 @@ export async function runParsedCommand(parsed) {
     case "prepare": {
       assertNoPositionals(parsed);
       const prepared = await prepareInput(await loadInput(parsed.options), "prepare");
-      return { ...prepared, bridgeSelection: { bridgeId: prepared.bridgeId || null, profile: parsed.options.profile || null, state: "not_connected" } };
+      return localResult(prepared, parsed.options);
     }
     case "fill":
     case "publish": {
@@ -644,7 +671,7 @@ export async function runParsedCommand(parsed) {
         });
       }
       const prepared = await prepareInput(await loadInput(parsed.options), parsed.command);
-      if (parsed.options.dryRun) return { ...prepared, bridgeSelection: { bridgeId: prepared.bridgeId || null, profile: parsed.options.profile || null, state: "not_connected" } };
+      if (parsed.options.dryRun) return localResult(prepared, parsed.options);
       return await executePrepared(prepared, {
         confirmed: parsed.command === "publish",
         selection: parsed.options,

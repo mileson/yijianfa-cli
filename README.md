@@ -14,6 +14,8 @@
 
 CLI 与插件使用同一套平台能力和当前浏览器中的登录状态。实际支持的平台与内容形式以 `yijianfa capabilities` 返回为准。
 
+写文案前先读[通用发布流程](cli/skills/publishing/SKILL.md)和[平台参数索引](cli/skills/README.md)。用 `guide` 逐项判断合集、圈子、封面、声明等设置，查过候选再选择，保留排除原因。
+
 ## 从素材到发布
 
 <table>
@@ -56,7 +58,8 @@ yijianfa doctor --repair --wait --timeout 30000
 | `yijianfa bridges list` | 查看在线浏览器连接 |
 | `yijianfa doctor` | 检查本机连接 |
 | `yijianfa capabilities` | 查看插件当前支持的能力 |
-| `yijianfa prepare --input task.json` | 检查任务和素材，不打开平台页面 |
+| `yijianfa guide --platform xiaohongshu --type shortVideo` | 查看指定平台与类型的参数及选择方法 |
+| `yijianfa prepare --input task.json` | 在本机检查任务、素材和待评估参数 |
 | `yijianfa fill --input task.json` | 将内容填入平台页面 |
 | `yijianfa publish --yes --input task.json` | 按已确认的任务执行发布 |
 | `yijianfa status` | 查看当前连接的任务状态 |
