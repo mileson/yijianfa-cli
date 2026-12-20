@@ -9,7 +9,41 @@ const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f-]{27}$/
 const safeProfile = value => typeof value === 'string' && /^[\w-]{1,80}$/.test(value);
 const error = (code, message) => Object.assign(new Error(message), { code });
 const mimeTypes = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' };
-const normalize = value => String(value || '').replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, '');
+const xmlEntities = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+const decodeXml = value => value.replace(/&(amp|lt|gt|quot|apos|#\d+|#x[\da-fA-F]+);/g, (entity, key) => {
+  if (key[0] !== '#') return xmlEntities[key];
+  const point = key[1] === 'x' ? Number.parseInt(key.slice(2), 16) : Number(key.slice(1));
+  return point <= 0x10ffff ? String.fromCodePoint(point) : entity;
+});
+const normalize = value => decodeXml(String(value || '').replace(/<[^>]*>/g, '')).replace(/\s+/g, '');
+function codeBlockTexts(xml) {
+  return [...xml.matchAll(/<pre(?:\s[^>]*)?>\s*<code(?:\s[^>]*)?>([\s\S]*?)<\/code>\s*<\/pre>/g)]
+    .map(([, body]) => decodeXml(body.replace(/<br\s*\/>/g, '\n')));
+}
+
+function inlineFormatting(xml) {
+  // 代码里的标签和段落之间的占位空行都不属于正文行内格式。
+  const prose = String(xml).replace(/<pre\b[^>]*>[\s\S]*?<\/pre>/g, '');
+  const links = new Map();
+  for (const [, href, label] of prose.matchAll(/<a\b[^>]*\shref="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)) {
+    const text = normalize(label);
+    if (!text) continue;
+    const key = JSON.stringify([decodeXml(href), text]);
+    links.set(key, (links.get(key) || 0) + 1);
+  }
+  let breaks = 0;
+  for (const [, , text] of prose.matchAll(/<(p|h[1-6])\b[^>]*>([\s\S]*?)<\/\1>/g)) {
+    const lines = text.split(/<br\s*\/>/);
+    const first = lines.findIndex(line => normalize(line));
+    const last = lines.findLastIndex(line => normalize(line));
+    if (first >= 0) breaks += last - first;
+  }
+  const blue = 'text-color="(?:blue|rgb\\(36,\\s*91,\\s*219\\))"';
+  const blueBold = (prose.match(new RegExp(
+    `<span\\b[^>]*${blue}[^>]*>\\s*<b\\b|<b\\b[^>]*>\\s*<span\\b[^>]*${blue}`, 'gi',
+  )) || []).length;
+  return { links, breaks, blueBold };
+}
 
 export async function resolveLarkExecutable({ env = process.env, home = os.homedir(), check = candidate => fs.access(candidate, 1) } = {}) {
   const binary = process.platform === 'win32' ? 'lark-cli.exe' : 'lark-cli';
@@ -135,7 +169,10 @@ export function createFeishuDocumentService({ directory, run = runLark, preferen
       if (profile.userId !== payload.userId) throw error('feishu_identity_changed', '飞书登录用户已变化，请重新选择文档连接');
       if (closed) throw error('connection_closed', '本机连接已结束');
       await ensure(); const cwd = await fs.mkdtemp(path.join(root, 'upload-')); await fs.chmod(cwd, 0o700);
-      const session = { cwd, profile: profile.profile, appId: profile.appId, userId: profile.userId, title: payload.title, xml: payload.xml, expectedText: normalize(payload.xml), count: payload.mediaCount, coverIndex: payload.coverIndex, images: new Map(), bytes: 0, touched: Date.now() };
+      const xSource = payload.sourceKind === 'x';
+      const codeBlocks = xSource ? codeBlockTexts(payload.xml) : [];
+      const formatting = xSource ? inlineFormatting(payload.xml) : null;
+      const session = { cwd, profile: profile.profile, appId: profile.appId, userId: profile.userId, title: payload.title, xml: payload.xml, expectedText: normalize(payload.xml), codeBlocks, formatting, count: payload.mediaCount, coverIndex: payload.coverIndex, images: new Map(), bytes: 0, touched: Date.now() };
       sessions.set(id, session);
       return { requestId: id, status: 'prepared', supportsCover: true };
       } finally { preparing.delete(id); }
@@ -165,39 +202,61 @@ export function createFeishuDocumentService({ directory, run = runLark, preferen
     }
     committing.add(id);
     // 在任何远程写入前持久化。未知结果必须人工检查，不能重放 commit。
-    let outcome;
+    const writeBodySeparately = session.codeBlocks.length > 0 || Boolean(
+      session.formatting && (session.formatting.links.size || session.formatting.breaks || session.formatting.blueBold)
+    );
+    let bodyWritten = !writeBodySeparately, outcome;
     try {
       const who = await run(['--profile', session.profile, 'whoami'], { timeout: 15000 });
       if (who.profile !== session.profile || who.appId !== session.appId || who.identity !== 'user' || who.onBehalfOf?.openId !== session.userId) throw error('feishu_identity_changed', '飞书身份已变化，本次创建已停止');
       if (closed) throw error('connection_closed', '本机连接已结束');
       await persist(id, { status: 'needs_check', message: '文档创建已开始，请先检查飞书，勿重复创建', startedAt: Date.now() });
-      const created = await run(['--profile', session.profile, 'docs', '+create', '--as', 'user', '--doc-format', 'xml', '--title', session.title, '--content', '-'], { cwd: session.cwd, input: session.xml });
+      const createArgs = ['--profile', session.profile, 'docs', '+create', '--as', 'user', '--doc-format', 'xml', '--title', session.title];
+      const created = writeBodySeparately
+        ? await run(createArgs, { cwd: session.cwd })
+        : await run([...createArgs, '--content', '-'], { cwd: session.cwd, input: session.xml });
       const doc = created.data?.document;
       const url = doc?.url;
       if (!url || !/^https:\/\/(?:[\w-]+\.)*(feishu\.cn|larksuite\.com)\/docx\/[\w-]+/.test(url)) throw error('feishu_unknown', '文档创建结果无法确认，请先到飞书检查');
-      outcome = { status: 'needs_check', url, message: '文档已创建，正在核对正文与图片' };
+      outcome = { status: 'needs_check', url, documentId: doc.document_id, message: '文档已创建，正在核对正文与图片' };
       await persist(id, outcome);
+      // 含富文本的 X 正文走已验证的更新接口，避免创建时将行内标签写成字面。
+      let writeWarnings = [];
+      if (writeBodySeparately) {
+        if (!Number.isSafeInteger(doc.revision_id) || doc.revision_id < 1) throw error('feishu_unknown', '文档版本无法确认');
+        const updated = await run(['--profile', session.profile, 'docs', '+update', '--as', 'user', '--doc', url, '--command', 'append', '--revision-id', String(doc.revision_id), '--doc-format', 'xml', '--content', '-'], { cwd: session.cwd, input: session.xml });
+        if (updated.data?.result !== 'success') throw error('feishu_unknown', '正文写入结果无法确认');
+        writeWarnings = updated.data?.warnings || [];
+        bodyWritten = true;
+      }
       let coverFailed = false;
       if (session.coverIndex != null) {
         const cover = session.images.get(session.coverIndex);
         try {
-          const updated = await run(['--profile', session.profile, 'docs', '+resource-update', '--as', 'user', '--doc', url, '--type', 'cover', '--file', path.join(session.cwd, `image-${session.coverIndex}.${mimeTypes[cover.mime]}`)], { timeout: 120000 });
+          const file = `./image-${session.coverIndex}.${mimeTypes[cover.mime]}`;
+          const updated = await run(['--profile', session.profile, 'docs', '+resource-update', '--as', 'user', '--doc', url, '--type', 'cover', '--file', file], { cwd: session.cwd, timeout: 120000 });
           if (!updated.data?.cover?.token) coverFailed = true;
         } catch { coverFailed = true; }
       }
       const fetched = await run(['--profile', session.profile, 'docs', '+fetch', '--as', 'user', '--doc', url, '--detail', 'full'], { timeout: 60000 });
       const document = fetched.data?.document;
       const body = document?.content || document?.xml || document?.body || '';
-      const verified = normalize(typeof body === 'string' ? body : '').includes(normalize(session.expectedText)) && (String(body).match(/<img\b/g) || []).length >= session.count;
-      const warnings = [...(created.data?.warnings || []), ...(fetched.data?.warnings || [])];
+      const codesVerified = !writeBodySeparately || JSON.stringify(codeBlockTexts(String(body))) === JSON.stringify(session.codeBlocks);
+      const verified = codesVerified && normalize(typeof body === 'string' ? body : '').includes(session.expectedText) && (String(body).match(/<img\b/g) || []).length >= session.count;
+      const warnings = [...(created.data?.warnings || []), ...writeWarnings, ...(fetched.data?.warnings || [])];
       const expectedColors = (session.xml.match(/<span text-color="blue">/g) || []).length;
       const actualColors = (String(body).match(/text-color="(?:blue|rgb\(36,\s*91,\s*219\))"/gi) || []).length;
-      const colorMissing = expectedColors > 0 && actualColors < expectedColors;
-      outcome = { status: verified && !warnings.length && !coverFailed && !colorMissing ? 'completed' : 'needs_check', url, message: coverFailed ? '云文档已创建，封面未设置成功，请在飞书中检查并手动添加' : colorMissing ? '云文档已创建，但未能确认蓝色加粗，请在飞书中检查' : verified && !warnings.length ? '云文档已创建，正文与图片已核对' : '云文档已创建，部分内容需要检查', documentId: doc.document_id };
+      const expected = session.formatting;
+      const actual = expected ? inlineFormatting(body) : null;
+      const colorMissing = expected ? actual.blueBold < expected.blueBold : actualColors < expectedColors;
+      const formattingMissing = expected && (actual.breaks < expected.breaks ||
+        [...expected.links].some(([link, count]) => (actual.links.get(link) || 0) < count));
+      const completed = verified && !warnings.length && !coverFailed && !colorMissing && !formattingMissing;
+      outcome = { status: completed ? 'completed' : 'needs_check', url, message: coverFailed ? '云文档已创建，封面未设置成功，请在飞书中检查并手动添加' : colorMissing ? '云文档已创建，但未能确认蓝色加粗，请在飞书中检查' : formattingMissing ? '云文档已创建，但未能确认换行或链接，请在飞书中检查' : completed ? '云文档已创建，正文与图片已核对' : '云文档已创建，部分内容需要检查', documentId: doc.document_id };
       await persist(id, outcome);
       return { requestId: id, ...outcome };
     } catch (caught) {
-      if (outcome?.url) { outcome = { ...outcome, status: 'needs_check', message: '文档已创建，回读未完成，请打开检查' }; await persist(id, outcome); return { requestId: id, ...outcome }; }
+      if (outcome?.url) { outcome = { ...outcome, status: 'needs_check', message: bodyWritten ? '文档已创建，回读未完成，请打开检查' : '云文档已创建，部分内容需要检查' }; await persist(id, outcome); return { requestId: id, ...outcome }; }
       throw caught;
     } finally { sessions.delete(id); committing.delete(id); await fs.rm(session.cwd, { recursive: true, force: true }); }
   }

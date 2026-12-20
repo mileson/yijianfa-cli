@@ -46,10 +46,80 @@ test('图片未齐、重发分块、应用映射变化都不触发创建',async 
   const other=await setup(t,{changed:true});await assert.rejects(other.service.handle('begin',other.payload),/身份/);assert.equal(other.calls.filter(c=>c.args.includes('+create')).length,0);
   const mismatch=await setup(t);await assert.rejects(mismatch.service.handle('begin',{...mismatch.payload,appId:'wrong-app'}),/应用已变化/);
 });
+test('含代码的 X 文章先创建标题页，再将正文和图片写入同一版本并回读代码', async t => {
+  const s = await setup(t);
+  const xml = '<p>正文内容</p><pre><code>if a &lt; b:\n\n    print("a &amp; b")</code></pre><img path="@./image-0.png"/>';
+  const correct = '<pre id="code1"><code>if a &lt; b:<br/><br/>    print(&quot;a &amp; b&quot;)</code></pre>';
+  const literal = '<pre id="code1"><code>&lt;code&gt;if a &lt; b:&lt;br/&gt;&lt;br/&gt;    print("a &amp; b")&lt;/code&gt;</code></pre>';
+  let mode = 'correct';
+  const service = createFeishuDocumentService({ directory: s.directory, run: async (args, opts) => {
+    if (args.includes('+create')) {
+      assert.equal(opts?.input, undefined);
+      assert.ok(!args.includes('--content'));
+      await s.run(args, opts);
+      return { data: { document: { url: 'https://team.feishu.cn/docx/NEW', document_id: 'NEW', revision_id: 3 } } };
+    }
+    if (args.includes('+update')) {
+      s.calls.push({ args, opts });
+      if (mode === 'update-fails') throw Error('update failed');
+      return { data: { result: 'success' } };
+    }
+    if (args.includes('+fetch')) return { data: { document: { content: `<p>正文内容</p>${mode === 'correct' ? correct : literal}<img src="token"/>` } } };
+    return s.run(args, opts);
+  } });
+  t.after(() => service.close());
+  for (const variant of ['correct', 'literal', 'update-fails']) {
+    mode = variant;
+    const payload = { ...s.payload, requestId: randomUUID(), sourceKind: 'x', xml };
+    await service.handle('begin', payload);
+    await service.handle('media', { requestId: payload.requestId, index: 0, chunk: 0, mime: 'image/png', data: 'aGVsbG8=', last: true });
+    const result = await service.handle('commit', { requestId: payload.requestId });
+    assert.equal(result.status, variant === 'correct' ? 'completed' : 'needs_check');
+    assert.equal(result.url, 'https://team.feishu.cn/docx/NEW');
+    const update = s.calls.filter(call => call.args.includes('+update')).at(-1);
+    assert.deepEqual(update.args.slice(6), ['--doc', result.url, '--command', 'append', '--revision-id', '3', '--doc-format', 'xml', '--content', '-']);
+    assert.equal(update.opts.input, xml);
+    assert.ok(update.opts.cwd);
+    assert.equal((await service.handle('begin', payload)).status, result.status);
+  }
+  assert.equal(s.calls.filter(call => call.args.includes('+create')).length, 3);
+  assert.equal(s.calls.filter(call => call.args.includes('+update')).length, 3);
+});
 test('远程写入后断线保留不确定状态，重启也不能重复创建',async t=>{
   const s=await setup(t,{fail:true});await s.service.handle('begin',s.payload);await s.service.handle('media',{requestId:s.payload.requestId,index:0,chunk:0,mime:'image/png',data:'aGVsbG8=',last:true});
   await assert.rejects(s.service.handle('commit',{requestId:s.payload.requestId}),/连接中断/);
   const next=createFeishuDocumentService({directory:s.directory,run:s.run});t.after(()=>next.close());assert.equal((await next.handle('begin',s.payload)).status,'needs_check');assert.equal(s.calls.filter(c=>c.args.includes('+create')).length,1);
+});
+test('X 富文本经更新写入，回读要求换行、链接和蓝色加粗具有实际格式', async t => {
+  const s = await setup(t);
+  const contents = '<p>上一行<br/>下一行<a href="https://example.com/">原帖</a><span text-color="blue"><b>重点</b></span></p>';
+  const formatted = '<p id="p1">上一行<br/>下一行<a href="https://example.com/">原帖</a><b><span text-color="rgb(36,91,219)">重点</span></b></p>';
+  let body = formatted;
+  const service = createFeishuDocumentService({ directory: s.directory, run: async (args, opts) => {
+    if (args.includes('+create')) {
+      assert.ok(!args.includes('--content'));
+      return { data: { document: { url: 'https://team.feishu.cn/docx/NEW', revision_id: 2 } } };
+    }
+    if (args.includes('+update')) {
+      assert.equal(opts.input, contents);
+      return { data: { result: 'success' } };
+    }
+    if (args.includes('+fetch')) return { data: { document: { content: body } } };
+    return s.run(args, opts);
+  } });
+  t.after(() => service.close());
+  for (const [content, status] of [
+    [formatted, 'completed'],
+    [formatted.replace('<br/>', ''), 'needs_check'],
+    [formatted.replace(/<a[^>]*>原帖<\/a>/, '原帖'), 'needs_check'],
+    [formatted.replace('<b>', '').replace('</b>', ''), 'needs_check'],
+    [contents.replace(/<br\/>/g, '&lt;br/&gt;'), 'needs_check'],
+  ]) {
+    body = content;
+    const requestId = randomUUID();
+    await service.handle('begin', { ...s.payload, requestId, sourceKind: 'x', xml: contents, mediaCount: 0 });
+    assert.equal((await service.handle('commit', { requestId })).status, status);
+  }
 });
 test('回读正文或图片不完整时返回待检查，不伪报成功',async t=>{
   const s=await setup(t,{mismatch:true});await s.service.handle('begin',s.payload);await s.service.handle('media',{requestId:s.payload.requestId,index:0,chunk:0,mime:'image/png',data:'aGVsbG8=',last:true});const result=await s.service.handle('commit',{requestId:s.payload.requestId});assert.equal(result.status,'needs_check');assert.equal(result.url,'https://team.feishu.cn/docx/NEW');
@@ -99,7 +169,13 @@ test('文档创建后使用已上传图片设置封面，失败时保留文档�
     const s = await setup(t); const calls = [];
     const service = createFeishuDocumentService({ directory: s.directory, run: async (args, opts) => {
       calls.push(args);
-      if (args.includes('+resource-update')) { if (fail) throw Error('failed'); return { data: { cover: { token: 'cover-token' } } }; }
+      if (args.includes('+resource-update')) {
+        const file = args[args.indexOf('--file') + 1];
+        assert.equal(file, './image-0.png');
+        assert.equal(await fs.readFile(path.resolve(opts.cwd, file), 'utf8'), 'hello');
+        if (fail) throw Error('failed');
+        return { data: { cover: { token: 'cover-token' } } };
+      }
       return s.run(args, opts);
     }}); t.after(() => service.close());
     const payload = { ...s.payload, coverIndex: 0 };
