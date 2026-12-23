@@ -9,10 +9,13 @@ test('trusted channels share only one unambiguous regular account within a brows
   t.after(()=>fs.rm(dir,{force:true,recursive:true}));
   const local = {browserNamespace:'ego', browserContext:'regular', extensionId:'noadennjakpikgpkkaknllgcemlgokcg'};
   const store = {...local,extensionId:'dmcejnbkknlkpcbaggoeiminccbpliaj'};
+  const moved = {...local,extensionId:'illeiackbeagmcjceblpaemignmohjbd'};
   const invoke = (id, op, extra = {}) => membershipSharing(dir,id,op,{origin:'https://yijianfa.ainativehub.com', ...extra});
   const token = 'x'.repeat(43), other = 'y'.repeat(43);
   await invoke(local,'offer',{token, accountId:'A'});
   assert.equal((await invoke(store,'restore')).token,token);
+  assert.equal((await invoke(moved,'restore')).token,token);
+  await invoke(moved,'offer',{token, accountId:'A'});
   assert.equal((await invoke({...store,browserNamespace:'chrome'},'restore')).token,null);
   await assert.rejects(invoke({...store,browserContext:'incognito'},'restore'));
   await assert.rejects(invoke({...store,extensionId:'unknown'},'restore'));

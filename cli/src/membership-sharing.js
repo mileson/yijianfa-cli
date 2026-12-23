@@ -4,11 +4,17 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { ensureSecureSocketDirectory } from './socket-path.js';
+import { OFFICIAL_EXTENSION_ID } from './constants.js';
 
+const trustedExtensionIds = new Set([
+  OFFICIAL_EXTENSION_ID,
+  'noadennjakpikgpkkaknllgcemlgokcg', // Previous local checkout.
+  'illeiackbeagmcjceblpaemignmohjbd', // Local checkout in yijianfa-workspace.
+]);
 const hash = value => createHash('sha256').update(value).digest('hex');
 const validToken = value => typeof value === 'string' && /^[A-Za-z0-9_-]{32,128}$/.test(value);
 export async function membershipSharing(root, identity, operation, payload = {}) {
-  if (identity.browserContext !== 'regular' || !['dmcejnbkknlkpcbaggoeiminccbpliaj','noadennjakpikgpkkaknllgcemlgokcg'].includes(identity.extensionId) ||
+  if (identity.browserContext !== 'regular' || !trustedExtensionIds.has(identity.extensionId) ||
       !['https://yijianfa.moticlaw.com', 'https://yijianfa.ainativehub.com'].includes(payload.origin)) throw Error('Unavailable');
   const dir = path.join(root, 'membership-' + hash(identity.browserNamespace || 'default'));
   await ensureSecureSocketDirectory(path.join(root, 'registry.sock'));
