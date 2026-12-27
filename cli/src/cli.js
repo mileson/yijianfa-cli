@@ -393,7 +393,9 @@ export function throwForExecuteStatus(result) {
   if (["partial", "needs_check", "failed", "cancelled_partial"].includes(status)) {
     throw new CliError(`EXECUTION_${status.toUpperCase()}`, `任务状态：${status}`, {
       exitCode: EXIT_CODES.EXECUTION,
-      hint: "运行 yijianfa status <requestId> 查看逐平台结果",
+      hint: status === "needs_check" && Array.isArray(result.result?.animationIssues) && result.result.animationIssues.length
+        ? "请按回执中的图片序号检查公众号草稿，不要重复搬运。可用原 requestId 查询 yijianfa status <requestId>"
+        : "运行 yijianfa status <requestId> 查看逐平台结果",
       details: result,
     });
   }

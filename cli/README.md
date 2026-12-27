@@ -100,6 +100,8 @@ yijianfa transfer --bridge-id <bridge-id> --from x --to feishu --url 'https://x.
 
 `publish` 对飞书目标表示创建云文档，对其他支持发布的目标表示发布；`填入`、`发布`、`创建文档` 和 `创建云文档` 也可作为 `--mode` 的输入。`--dry-run` 读取在线能力并校验路线，不搬运；`--request-id` 可指定稳定任务标识。超时或连接中断后用同一身份和 requestId 查询 `status`，不要盲目换 ID 重发。包含视频的发布会退回填入并返回待检查。搬运进行中暂不支持安全取消。
 
+配合扩展 0.1.107 或更新版本，X 长文搬到公众号时，带 GIF 标记的 X 循环视频会自动转成动图。回执里的 `animations` 列出已从公众号读回核验的正文图片序号和帧数。若出现 `animationIssues`，请按序号检查原草稿。只有静态预览时需换回动图。不要重新搬运同一篇文章，以免重复创建草稿。
+
 `doctor` / `capabilities` / `prepare` / `fill` / `publish` / `status` / `cancel` 都支持 `--browser-context regular|incognito`。省略时始终是 `regular`；普通桥不可用时不会回退到无痕桥。
 
 不传 `--input` 或传 `--input -` 时从 stdin 读取：
